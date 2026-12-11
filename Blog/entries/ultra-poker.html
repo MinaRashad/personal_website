@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEVLOG_002: ULTRA_POKER | Terminal Logs</title>
+    <link rel="stylesheet" href="../../fonts.css">
+    <link rel="stylesheet" href="../blog.css">
+	  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.css" integrity="sha384-zB1R0rpPzHqg7Kpt0Aljp8JPLqbXI3bhnPWROx27a9N0Ll6ZP/+DiW/UqRcLbRjq" crossorigin="anonymous">
+	  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.js" integrity="sha384-y23I5Q6l+B6vatafAwxRu/0oK/79VlbSz7Q9aiSZUvyWYIYsd+qj+o24G5ZU2zJz" crossorigin="anonymous"></script>
+	  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/contrib/auto-render.min.js" integrity="sha384-kWPLUVMOks5AQFrykwIup5lo0m3iMkkHrD0uJ4H5cjeGihAutqP0yW0J6dpFiVkI" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script>
+
+	
+</head>
+<body>
+    <div class="terminal-container">
+        <a href="../index.html" class="back-link">&lt; BACK TO LOGS</a>
+
+        <article>
+            <header>
+                <h1 class="prompt">ULTRA_POKER // P2P_10_SUIT_HOLDEM<span class="cursor"></span></h1>
+                <div class="post-meta">DATE: 2026-12-11 | STATUS: IN_DEVELOPMENT</div>
+
+                <!-- =========================================================
+                     QUICK LINKS
+                     TODO: Replace the GitHub href below with your actual repo URL
+                     ========================================================= -->
+                <div class="post-links">
+                    <a href="../../Projects/UltraPoker/index.html" class="post-link-btn">[ PLAY ULTRA POKER ]</a>
+                    <a href="https://github.com/MinaRashad/UltraPoker" class="post-link-btn" target="_blank" rel="noopener noreferrer">[ GITHUB REPO (PLACEHOLDER) ]</a>
+                </div>
+            </header>
+
+            <!-- =============================================================
+                 BLOG CONTENT — Edit the sections below to write your post.
+                 To add a new section, copy an <h2> and its <p> blocks.
+                 ============================================================= -->
+            <section class="content">
+
+                <h2>01 // Problem</h2>
+                <p>
+					&emsp;&emsp;&emsp;Imagine you wanted to play poker with a stranger but 
+					you can only communicate through text messages. 
+					Is it possible to have a fair game without relying on 
+					trusting the other person (or a third aurthority).
+					
+					This is what this project is about. It is a P2P Texas Hold'em game 
+					that runs fully in the browser.
+                </p>
+				
+				<h2> 02 // Connection </h2>
+				<p>
+				
+				&emsp;&emsp;&emsp;For connecting with other peers, we need a host that starts everything. 
+				I used PeerJs API as a signaling server that connects the browsers directly.
+				
+				The person that creates the table is called a host. 
+				All it does is be a node everyone connects to in the beginning 
+				and it initiates the game and decides the order of players.
+				
+				After the game starts, the host becomes just another player.
+				
+				</p>
+				
+				<h2> 03 // Deck Shuffling and Cipher</h2>
+				<p>
+				
+				&emsp;&emsp;&emsp;This is the first issue. 
+				We need to shuffle the deck somehow so that no one node knows the order of the cards
+				and only its cards are visible to it. 
+				<br>
+				For this we need an ecryption function but not any function.
+				
+				lets say we have two players and each encrypting with a function \(f_1, f_2\)
+					
+				We need it so that they are commutative:
+				\[f_1(f_2(X)) = f_2(f_1(X))\]
+				
+				because this property allows us to put the keys on 
+				top of each other and any node can add its own keys or use other keys it recieves in any order.
+
+				it follows from that property that we remove any key we want by inverting:
+				\[{f_1}^{-1}(f_2(f_1(X))) = {f_1}^{-1}(f_1(f_2(X))) = f_2(X)\]
+				
+				For this project, I used XOR with a large random number. This is very insecure because XOR is linear so easy to crack the keys.
+				However, as a proof-of-concept idea, It's fine. The cipher algorithm is replacable with any non-linear commutative algorithm.
+				<br>
+
+				Here is how it works:
+				
+				<ul>
+					<li> The first node shuffles the deck and encrypts with its own keys
+					<li> Hands to the next one and so on.
+				</ul>
+				
+				&emsp;&emsp;&emsp;At the end, we have a deck that no one knows the order of the cards but at the same time, they can work together
+				and decrypt it once they agree. However we will quickly run into a problem with this approach if we were to use it in the game as is.
+				
+				</p>
+
+			<h2> 04 // decrypting and revealing cards </h2>
+			<p>
+			
+				&emsp;&emsp;&emsp;Now, we have the deck shuffled, we can figure out whose cards are whose.
+				We start drawing however we face a problem. All cards are decrypted including yours.
+				You cant decrypt it with your key alone. 
+				<br>
+				&emsp;&emsp;&emsp;The first idea I had was having some sort of an API at each node. Any node can send an ecrypted card to
+				another node and ask it to decrypt it. With this api, the game plays fine but there is a major flaw.
+				It is impossible for the node decrypting to verify from the encrypted text alone that the card is yours
+				so a cheater can simply ask all nodes for all cards to see everyone's hand. Not only that but because
+				the decryption happens in sequence, the last decrption turns it into plain text so the last node can see
+				everyone's hand.
+				<br>
+				&emsp;&emsp;&emsp;To solve this, I decided to go another round after the deck is shuffled for the encryption alone.
+				<br>
+				With the results from previous step we do the following:
+				<ul>
+					<li> after recieving the encrypted/shuffled deck, The first node removes its own key
+					<li> then applies a seperate key for every single card
+					<li> hand it to the next node that does the same
+				</ul>
+				
+				&emsp;&emsp;&emsp;Now, you might wonder <b>"How does this solve the problem?"</b>. Glad you asked (even if you did not). 
+				Now the issue with the previous approach was the the key cannot be shared. because if it was exposed,
+				all cards can be decrypted with it, that's why we needed to use the API method. However, with this
+				every card has its own keys. You have no benefit in exposing this key because it can be used for a single card
+				either in your cards or board cards, which are already visible to you. This is also verifiable. It can be verified
+				by checking who is asking and which position they are asking for. Since each node keeps a copy of the game state
+				it can figure out which positions each player holds and then hands the keys to the authorized person! 
+				
+				Now our game is fully secure and fair. However, this mostly relies on players being honest. or is it?
+			
+			</p>
+			<h2> 05 // Disrubtions, Dishonesty and cheaters </h2>
+			<p>
+			
+			
+				&emsp;&emsp;&emsp;There are several points where a dishonest player can cheat. However, it can be proven that
+				it is impossible to show which player is the cheater. 
+				
+				There are several methods a game can be disrubted. 
+				
+				<ul>
+				<li> <b>Stalling</b> </li>
+				
+				This is fully detectable. It is when a node does not proceed with the next step. 
+				This is not handled in this project and might be a worthwhile extention however I decided to not persue it.
+				
+				<li><b> Card Disrubtion </b></li>
+				
+				A node can secretly change the deck completely at any stage from the shuffling phase or encryption phase
+				however this gives it no benefit unless it is the very last node in which case it can reset the deck and only add its own keys.
+				
+				However, all players would be able to tell that something is wrong because their cards wont decrypt. In such case, they can not tell which node is faulty but know there is a faulty node. I decided to make it so that all honest nodes leave the game once they find out there is a faulty node.
+				</ul>
+				
+				
+				There are several cheating methods that are a result of using XOR instead of a more secure method. This is simply fixed by switching the cipher algorithm however this is beyond the scope of the project.
+			</p>
+			
+			
+			<h2> 06 // Disconnecting </h2>
+			
+			&emsp;&emsp;&emsp;There is a problem we did not account for yet. What if a player disconnects? This is a serious problem because a node leaves with its keys
+			and our design relies on having keys for everyone at the same time. If a single key is missing, none of the cards can be decrypted. I fixed it after making
+			an important assumption: Most nodes are honest. This is an important assumption that is the basis for Bitcoin and almost all crypto. It might seem simple, but
+			under this assumption we can think of adding something that allows the majority of players to decrypt with the missing keys. 
+			<br>
+			&emsp;&emsp;&emsp;I found an algorithm called Shamir's secret sharing algorithm. The algorithm is very simply. We create a polinomial that has its zero at the key value.
+			\[P_k(x) = k_1 x^t + k_2 x^{t-1} + ... k_{t+1}\]
+			we make sure that \(t = N//2\) where \(N\) is the number of players. I give the \(i\)-th node the value of $P_k(i)$. Then when I leave, the other nodes can come together
+			and calculate the exact polinomial I used with at least \(t\) remaining players.
+			<br>
+			&emsp;&emsp;&emsp;Let's call this "Key splitting" and these numbers as "key fragments". Once we hand each player their own cards, every node gives others the key fragments for the board cards only.
+			
+			So that if less than half the players leave, the rest can continue playing. If more than half, then the hand is cancelled because it is impossible to figure out the board anymore.
+			
+			There is another detail that I did not mention. Once another player leaves, other's need to verify your card in a special way because they no longer have all the keys.
+			
+			Let suppose that A's is missing from everyone, except you because you recieved it to decrypt your key.
+			
+			when we reveal, you show your card, and all the keys with it. Every verifier checks two things: one of the keys is their's and the result is equal to the card.
+			
+			if a verifier fails, it notifies others and leaves the game because as we said, the rule is that honest nodes do not stay in the same game as soon as it finds that there is a faulty node. 
+			It is a simple solution to avoid having to vote which add even more points where dishonest nodes can manipulate.
+			
+			Once an honest verifier finds that another verifier left, it also leaves because either a key is missing or the verifier is faulty.
+            </section>
+        </article>
+    </div>
+	
+	
+
+</body>
+</html>

@@ -1,6 +1,7 @@
 :root {
   --bg: #030308;
   --text: #b0b0d0;
+  --text-dim: #7a7a9a;
   --text-hi: #e0e0ff;
   --accent: #7a6aee;
   --border: #2a2a4a;
@@ -100,6 +101,52 @@ h1, h2, h3 {
 .prompt::before {
   content: "> ";
   color: var(--terminal-green);
+}
+
+.content a {
+  color: var(--terminal-green);
+  text-decoration: underline;
+}
+
+.content a:hover {
+  color: var(--text-hi);
+}
+
+.content h2 {
+  margin-top: 32px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+
+.content pre {
+  background: rgba(5, 5, 16, 0.85);
+  border: 1px solid var(--border);
+  padding: 15px;
+  overflow-x: auto;
+  color: var(--text-hi);
+}
+
+.post-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0 30px;
+}
+
+.post-link-btn {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  color: var(--text-hi);
+  text-decoration: none;
+  background: rgba(122, 106, 238, 0.12);
+  font-weight: bold;
+  transition: background 0.2s, color 0.2s;
+}
+
+.post-link-btn:hover {
+  background: var(--accent);
+  color: #030308;
 }
 
 .cursor {

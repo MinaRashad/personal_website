@@ -127,7 +127,19 @@ const MAZE = {
       theme: '#ff5d7a', hum: 220,
       exits: {
         west: { to: 'projects_node_1', note: 'Go Back' },
-        east: { to: 'Cards of Fate', note: "Cards of Fate" }
+        east: { to: 'Cards of Fate', note: "Cards of Fate" },
+        south: { to: 'ultra_poker_node', note: 'Ultra Poker' }
+      }
+    },
+    'ultra_poker_node': {
+      type: 'room',
+      name: 'Ultra Poker',
+      desc: "Peer-to-peer Texas Hold'em with 10 suits. No central server — just encrypted deals, wild flushes, and pure P2P chaos.",
+      image: 'icons/spade.png',
+      href: 'Projects/UltraPoker/index.html',
+      theme: '#ffd166', hum: 196,
+      exits: {
+        north: { to: 'folklored_node', note: "folklor'ed" }
       }
     },
     'cyber_rat_node': {
