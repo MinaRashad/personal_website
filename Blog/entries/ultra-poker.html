@@ -164,24 +164,73 @@
 			<br>
 			&emsp;&emsp;&emsp;I found an algorithm called Shamir's secret sharing algorithm. The algorithm is very simply. We create a polinomial that has its zero at the key value.
 			\[P_k(x) = k_1 x^t + k_2 x^{t-1} + ... k_{t+1}\]
-			we make sure that \(t = N//2\) where \(N\) is the number of players. I give the \(i\)-th node the value of $P_k(i)$. Then when I leave, the other nodes can come together
+			we make sure that \(t =\lfloor \frac{N}{2}\rfloor\ + 1) where \(N\) is the number of players. I give the \(i\)-th node the value of $P_k(i)$. Then when I leave, the other nodes can come together
 			and calculate the exact polinomial I used with at least \(t\) remaining players.
 			<br>
 			&emsp;&emsp;&emsp;Let's call this "Key splitting" and these numbers as "key fragments". Once we hand each player their own cards, every node gives others the key fragments for the board cards only.
 			
 			So that if less than half the players leave, the rest can continue playing. If more than half, then the hand is cancelled because it is impossible to figure out the board anymore.
 			
-			There is another detail that I did not mention. Once another player leaves, other's need to verify your card in a special way because they no longer have all the keys.
+			There is another detail that I did not mention. 
+			Normally, At showdown, each verifier gets every remaining player's key, including its own, directly from that player.
+			Once another player leaves, we no longer have all keys. other's need to verify your card in a special way.
+			we do this by getting the key from the card owner.
 			
 			Let suppose that A's is missing from everyone, except you because you recieved it to decrypt your key.
 			
-			when we reveal, you show your card, and all the keys with it. Every verifier checks two things: one of the keys is their's and the result is equal to the card.
+			when we reveal, you show your card, and all the keys with it. Every verifier checks two things: one of the keys is their's and the result of using all keys is equal to the card.
 			
-			if a verifier fails, it notifies others and leaves the game because as we said, the rule is that honest nodes do not stay in the same game as soon as it finds that there is a faulty node. 
-			It is a simple solution to avoid having to vote which add even more points where dishonest nodes can manipulate.
+			<h2> 07 // Connections to Distributed Systems </h2>
+                        <p>
+                        &emsp;&emsp;&emsp;Most of this project came from my own research and distributed systems course at Minerva, but every problem I ran into turned out to be a classic distributed
+                        systems problem. Here is a list of concepts if you are interested in learning more about distributed systems and some challenges I faced and how I fixed them.
+						<br>
+                        &emsp;&emsp;&emsp;<b>State machine replication</b> Every browser keeps its own copy
+                        of the game and replays the same moves in the same order. since every node applies the same inputs in the same order, they all end up
+                        in the same state (same stacks, same winner, Chips,...etc), so nodes agree without sending a single message.
+						&emsp;&emsp;&emsp;There is no global clock. Every move carries a revision number, which works as a logical clock. I did not need Lamport
+                        or vector clocks, because only the player whose turn it is can add the next move so no two events can happen at the same time. With a single writer, a total order comes for free.
+						<br>
+                        &emsp;&emsp;&emsp;<b>A happens-before bug.</b> In a test with four players, the host could not see anyone's cards at the showdown. The host made
+                        the last move, and asked the others for their keys. One node received the key request <i>before</i> it had applied that last
+                        move. From its point of view the game was not at the showdown yet, so it refused. The request depended on an event the receiver had not processed.
+                        The fix was to make the node wait (a buffer).
+						<br>
+                        &emsp;&emsp;&emsp;<b>Quorums and split brain.</b> The threshold \(t\) is a majority. Rebuilding a key needs
+                        \(t\) key fragments, and deciding that a player has left needs \(t\) votes. One node losing its connection is not enough to remove someone,
+                        because it might be that node's own network that failed. Any two majorities share at least one node, so two groups can never both remove each
+                        other. If the network splits five players into three and two, only the three can continue. The two cannot reach a majority, so they cancel
+                        their hand. In CAP terms, It's consistency and partition tolerance over availability.
+						<br>
+                        &emsp;&emsp;&emsp;<b>Byzantine players and distributed trust.</b> The whole project is a version of the Byzantine Generals problem. players
+                        do not trust each other, and there is no authority to trust. Mental poker removes the trusted dealer in the same way a blockchain removes the
+                        trusted bank. Like Bitcoin, the key splitting relies on an honest majority.  
+						<br>
+                        &emsp;&emsp;&emsp;<b>Detecting failures \(\ne\) recoving from failures</b> FLP tells us that in an asynchronous network you cannot
+                        tell a slow node from a crashed one. So I used a timeout. Every node sends heartbeats every 5 seconds. if a node misses 5 heartbests, it is suspected. the majority vote agrees on it.
+						If it is detected, we then can do a recovery method if possible such as the method we discussed in section 6.
+						<br>
+                        &emsp;&emsp;&emsp;<b>Retries and exactly-once.</b> The text messages that pass the deck around are acknowledged and retried, because a sender can never be sure its message arrived (as in the Two
+                        Generals problem). Retries mean a message can arrive twice, so each one carries an ID and
+                        duplicates are ignored. At-least-once delivery plus deduplication gives exactly-once processing. Asking a node for a card key is naturally
+                        idempotent.
+						<br>
+                        &emsp;&emsp;&emsp;<b>Leader without an election.</b> The leader starts each hand. Raft elects a leader with votes and terms. I decided to do something simpler. Here the leader
+                        is simply the first player in the seat order who is still at the table with chips. Every node already knows the seat order, so they all
+                        pick the same leader without exchanging any messages. This only works because no leader owns the game state. Each hand also has a
+                        random deck ID that works like a Raft term: messages from an older hand are rejected.
+						<br>
+                        &emsp;&emsp;&emsp;<b>Safety over liveness.</b> Safety here means nobody sees a card they should not, and no two players disagree on the
+                        game. Liveness means the game keeps going. Every time I had to choose, I chose safety: when the game is unsure, the hand is cancelled. The
+                        gap I left open is liveness. A player who stays connected but stops answering can stall the hand.
+						<br>
+                        &emsp;&emsp;&emsp;<b>Potential Distributed attacks.</b> There are no verified identities, so one person could open several browser tabs and take several
+                        seats. That is a Sybil attack which we had in a class on attack on distributed systems, and with enough seats it breaks the honest-majority assumption. New players also learn about the others through
+                        the host, so a dishonest host could feed a newcomer a fake list of peers, which is a form of eclipse attack. Both would need identity
+                        verification to fix, which is out of scope for this proof of concept.
+                        </p>
 			
-			Once an honest verifier finds that another verifier left, it also leaves because either a key is missing or the verifier is faulty.
-            </section>
+		    </section>
         </article>
     </div>
 	
