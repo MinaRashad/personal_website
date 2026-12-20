@@ -41,11 +41,13 @@
     <div id="labels"></div>
   </div>
 </main>
+<canvas id="space-fore" aria-hidden="true"></canvas>
 
 <div id="hud">
   <header id="hud-top">
     <div id="site-title">// explorer_v2.0</div>
     <div id="loc-line">LOCATION: <span id="loc-name">...</span></div>
+    <div id="nav-line" aria-hidden="true">ODOMETER 0000.0 LY</div>
     <div id="hint">
       <span class="kb-only"><b>WASD</b> move · <b>ENTER</b> access · <b>`</b> terminal · <b>M</b> sound · <b>R</b> home</span>
       <span class="touch-only"><b>SWIPE</b> to travel · <b>TAP</b> a sector · <b>TAP</b> the centre to enter</span>
@@ -93,6 +95,7 @@
 
 <audio id="transition_sfx" src="sfx/fast_swoosh.wav" preload="auto"></audio>
 
+<script src="cosmos.js"></script>
 <script src="maze.js"></script>
 </body>
 </html>

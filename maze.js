@@ -222,8 +222,11 @@ const MAZE = {
 const SECRET_EXIT = { from: 'chat_node', dir: 'west', to: 'signal_node', note: '??? Signal' };
 
 window.MAZE_CONFIG = {
-  panMs: 650,          // sector-to-sector camera move
-  jumpMs: 950,         // teleport (terminal / minimap / R)
+  panMs: 1250,         // one hop between sectors: light years in about a second
+  jumpMs: 1100,        // teleport (terminal / minimap / R); grows with distance
+  // Shared by the cards (CSS) and the sky (cosmos.js): a small pull back,
+  // a long slow build, a violent middle, then a hard brake into the sector.
+  ease: [0.7, -0.12, 0.12, 1],
   neighborScale: 0.45  // size of distant sectors
 };
 const CFG = window.MAZE_CONFIG;
@@ -342,6 +345,7 @@ function calcLayout() {
   if (vw <= 700) M.dy = Math.round(Math.min(M.dy, vh * 0.26)); // phones: leave room for the info panel
   rootEl.style.setProperty('--card', M.card + 'px');
   rootEl.style.setProperty('--pan', (RM.matches ? 1 : CFG.panMs) + 'ms');
+  rootEl.style.setProperty('--travel-ease', `cubic-bezier(${CFG.ease.join(',')})`);
 }
 
 /* ============================================================
@@ -439,43 +443,73 @@ function refreshSoundButton() {
 }
 
 /* ============================================================
-   Starfield + warp (one canvas, one animation loop)
+   Deep space (cosmos.js) + one animation loop
    ============================================================ */
 const space = $('#space');
-const sctx = space.getContext('2d');
+const spaceFore = $('#space-fore');
 const mapCanvas = $('#minimap');
 const mctx = mapCanvas.getContext('2d');
-let W = 0, H = 0, DPR = 1, stars = [];
-let warp = { mode: null, dx: 0, dy: 0, t0: 0, dur: 1 };
-let tint = hexToRgb(roomColor(currentId));
-let tintTarget = { ...tint };
+let W = 0, H = 0, DPR = 1;
 const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
+const cosmos = window.createCosmos({
+  back: space, fore: spaceFore,
+  reduced: () => RM.matches,
+  ease: CFG.ease
+});
+const navLine = $('#nav-line');
+let odometer = parseFloat(store.get('maze.ly', '0')) || 0;
 
 function resizeSpace() {
   W = window.innerWidth; H = window.innerHeight;
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  space.width = Math.round(W * DPR);
-  space.height = Math.round(H * DPR);
-  sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cosmos.resize(W, H, DPR);
+  cosmos.setStep(M.dx, M.dy);
 
-  const mdpr = DPR;
   const cssW = mapCanvas.clientWidth || 172, cssH = mapCanvas.clientHeight || 132;
-  mapCanvas.width = Math.round(cssW * mdpr);
-  mapCanvas.height = Math.round(cssH * mdpr);
-  mctx.setTransform(mdpr, 0, 0, mdpr, 0, 0);
-
-  const n = clamp(Math.round(W * H / 3800), 140, 520);
-  stars = Array.from({ length: n }, () => ({
-    x: Math.random() * W, y: Math.random() * H,
-    z: 0.25 + Math.random() * 0.75,
-    ph: Math.random() * 6.28, sp: 0.5 + Math.random() * 1.5,
-    tint: Math.random() < 0.28
-  })).sort((a, b) => a.tint - b.tint); // plain stars first, tinted last → fewer colour switches
+  mapCanvas.width = Math.round(cssW * DPR);
+  mapCanvas.height = Math.round(cssH * DPR);
+  mctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 
-function startWarp(mode, dir, dur) {
-  if (RM.matches) return;
-  warp = { mode, dx: dir ? dir[0] : 0, dy: dir ? dir[1] : 0, t0: performance.now(), dur };
+// Light years between two sectors: fixed per pair, so the same hop always
+// "costs" the same distance.
+function lightYears(a, b) {
+  const key = a < b ? a + b : b + a;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return 2.4 + ((h >>> 0) % 1000) / 1000 * 11.6;
+}
+
+// Fly the camera to a sector. Returns the trip length in light years.
+function flyTo(id, ms) {
+  const p = POS[id] || [0, 0];
+  const ly = lightYears(currentId, id) * Math.max(1, Math.hypot(p[0] - (POS[currentId] || [0, 0])[0], p[1] - (POS[currentId] || [0, 0])[1]));
+  cosmos.travel(p[0], p[1], ms, ly);
+  return ly;
+}
+
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function fmtC(c) { // 3.2×10⁸c
+  if (c < 10) return c.toFixed(1) + 'c';
+  const e = Math.floor(Math.log10(c));
+  return (c / Math.pow(10, e)).toFixed(1) + '×10' + String(e).split('').map(d => SUP[+d]).join('') + 'c';
+}
+let navShown = '';
+function updateNav() {
+  const t = cosmos.trip;
+  let txt;
+  if (t && t.ly) {
+    // light years per second → multiples of c (1 ly per year)
+    const c = t.v * t.ly * 31557600;
+    txt = `WARP ${fmtC(Math.max(0, c))} · ${(t.p * t.ly).toFixed(1)}/${t.ly.toFixed(1)} LY`;
+  } else {
+    txt = `ODOMETER ${odometer.toFixed(1).padStart(6, '0')} LY`;
+  }
+  if (txt !== navShown) { navLine.textContent = txt; navShown = txt; }
+}
+function addDistance(ly) {
+  odometer += ly;
+  store.set('maze.ly', odometer.toFixed(2));
 }
 
 let lastFrame = performance.now();
@@ -483,78 +517,18 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
 
-  // warp intensity 0..1 (smooth in, smooth out)
-  let w = 0;
-  if (warp.mode) {
-    const p = (now - warp.t0) / warp.dur;
-    if (p >= 1) warp.mode = null; else w = Math.pow(Math.sin(Math.PI * p), 1.1);
-  }
-
-  // ease the star tint toward the current sector colour
-  const k = Math.min(1, dt * 3.5);
-  tint.r += (tintTarget.r - tint.r) * k;
-  tint.g += (tintTarget.g - tint.g) * k;
-  tint.b += (tintTarget.b - tint.b) * k;
-
   // ease the mouse parallax
   const pk = Math.min(1, dt * 3);
   mouse.sx += (mouse.x - mouse.sx) * pk;
   mouse.sy += (mouse.y - mouse.sy) * pk;
   if (!RM.matches) {
+    // the cards live on the f = 1 plane of the cosmos, so they share its parallax
     parallax.style.transform = `translate3d(${(-mouse.sx * 14).toFixed(2)}px, ${(-mouse.sy * 9).toFixed(2)}px, 0)`;
     nebula.style.transform = `translate3d(${(-mouse.sx * 3).toFixed(2)}px, ${(-mouse.sy * 2).toFixed(2)}px, 0)`;
   }
 
-  // ---- stars ----
-  sctx.clearRect(0, 0, W, H);
-  const cx = W / 2, cy = H / 2;
-  const speed = 2600 * w;
-  const plain = 'rgb(214,222,255)';
-  const tinted = `rgb(${Math.round(tint.r * 0.65 + 255 * 0.35)},${Math.round(tint.g * 0.65 + 255 * 0.35)},${Math.round(tint.b * 0.65 + 255 * 0.35)})`;
-  let lastTint = null;
-
-  for (let i = 0; i < stars.length; i++) {
-    const s = stars[i];
-    let vx = -6 * s.z, vy = 0; // idle drift
-    if (warp.mode === 'dir') { vx += -warp.dx * speed * s.z; vy += -warp.dy * speed * s.z; }
-    else if (warp.mode === 'radial') { vx += (s.x - cx) * w * 4 * s.z; vy += (s.y - cy) * w * 4 * s.z; }
-    s.x += vx * dt; s.y += vy * dt;
-
-    if (warp.mode === 'radial') {
-      if (s.x < -20 || s.x > W + 20 || s.y < -20 || s.y > H + 20) {
-        // respawn anywhere, so the field is still evenly spread when the jump ends
-        s.x = Math.random() * W;
-        s.y = Math.random() * H;
-      }
-    } else {
-      if (s.x < -60) s.x += W + 120; else if (s.x > W + 60) s.x -= W + 120;
-      if (s.y < -60) s.y += H + 120; else if (s.y > H + 60) s.y -= H + 120;
-    }
-
-    const px = s.x - mouse.sx * (3 + 9 * s.z);
-    const py = s.y - mouse.sy * (2 + 6 * s.z);
-    let a = (0.35 + 0.65 * s.z) * (0.75 + 0.25 * Math.sin(now * 0.001 * s.sp + s.ph));
-    if (w > 0) a = Math.min(1, a + w * 0.4);
-
-    if (lastTint !== s.tint) {
-      lastTint = s.tint;
-      sctx.fillStyle = sctx.strokeStyle = s.tint ? tinted : plain;
-    }
-    sctx.globalAlpha = a;
-
-    if (w < 0.03) {
-      const size = s.z > 0.8 ? 2 : 1;
-      sctx.fillRect(Math.round(px), Math.round(py), size, size);
-    } else {
-      sctx.lineWidth = 0.6 + s.z * 1.1;
-      sctx.beginPath();
-      sctx.moveTo(px, py);
-      sctx.lineTo(px - vx * 0.04, py - vy * 0.04);
-      sctx.stroke();
-    }
-  }
-  sctx.globalAlpha = 1;
-
+  cosmos.render(now, dt, { x: RM.matches ? 0 : mouse.sx, y: RM.matches ? 0 : mouse.sy });
+  updateNav();
   drawMap(now);
   requestAnimationFrame(frame);
 }
@@ -783,7 +757,7 @@ function updatePanel(id) {
 function applyTheme(id) {
   const c = roomColor(id);
   rootEl.style.setProperty('--accent', c);
-  tintTarget = hexToRgb(c);
+  cosmos.setTint(hexToRgb(c));
   Sound.setHum(room(id).hum);
 }
 
@@ -859,7 +833,7 @@ async function move(dir) {
   const origin = world.querySelector('.cell.current');
 
   document.body.classList.add('moving');
-  startWarp('dir', [ux, uy], ms);
+  const ly = flyTo(ex.to, ms);
 
   world.querySelectorAll('.cell.neighbor').forEach(c => { if (c !== target) c.classList.add('gone'); });
   world.querySelectorAll('.lane').forEach(l => { if (l.dataset.dir !== dir) l.classList.add('gone'); });
@@ -871,9 +845,10 @@ async function move(dir) {
   origin.style.setProperty('--o', 0.62);
   world.style.transform = `translate3d(${-ux * M.dx}px, ${-uy * M.dy}px, 0)`;
 
-  await sleep(ms * 0.45);
+  await sleep(ms * 0.55);
   setRoomState(ex.to);
-  await sleep(ms * 0.55 + 20);
+  await sleep(ms * 0.45 + 20);
+  addDistance(ly);
 
   // Snap: rebuild around the new centre. The sector we just left is
   // already sitting where its silhouette goes, so it's marked "keep"
@@ -892,15 +867,19 @@ async function jumpTo(id) {
   if (busy || !MAZE.rooms[id]) return;
   busy = true;
   Sound.init();
-  const ms = CFG.jumpMs;
+  // a longer trip across the map takes a little longer, but not much:
+  // the speed is what grows
+  const a = POS[currentId] || [0, 0], b = POS[id] || [0, 0];
+  const ms = Math.round(CFG.jumpMs * clamp(0.85 + Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.18, 1, 1.9));
   document.body.classList.add('jumping');
-  startWarp('radial', null, ms);
-  await sleep(RM.matches ? 120 : ms * 0.4);
+  const ly = flyTo(id, ms);
+  await sleep(RM.matches ? 120 : ms * 0.78);
   world.style.transform = '';
   setRoomState(id);
   buildWorld(id);
-  document.body.classList.remove('jumping');
-  await sleep(RM.matches ? 0 : ms * 0.35);
+  document.body.classList.remove('jumping'); // cards fade back in during the brake
+  await sleep(RM.matches ? 0 : ms * 0.22);
+  addDistance(ly);
   afterArrival();
 }
 
@@ -919,7 +898,7 @@ async function enter() {
   dockLine.textContent = '';
   document.body.classList.add('docking');
   Sound.dock();
-  startWarp('radial', null, 1100);
+  cosmos.dock(1100);
   if (cell && !RM.matches) cell.classList.add('docking');
 
   const line = `> ESTABLISHING UPLINK TO ${(r.name || 'SECTOR').toUpperCase()} ... OK`;
@@ -946,6 +925,7 @@ window.addEventListener('pageshow', e => {
   if (!e.persisted) return;
   document.body.classList.remove('docking', 'moving', 'jumping');
   flashEl.classList.remove('on');
+  cosmos.undock();
   busy = false; queued = null;
   buildWorld(currentId);
 });
@@ -1195,6 +1175,7 @@ window.addEventListener('resize', () => {
    ============================================================ */
 calcLayout();
 resizeSpace();
+cosmos.place(...(POS[currentId] || [0, 0]));
 saveVisited();
 store.set('currentRoomId', currentId);
 applyTheme(currentId);
