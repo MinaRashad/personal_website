@@ -11,6 +11,11 @@ from PIL import Image
 GREEN = (0x99, 0xE5, 0x50)
 TEAMS = {"white": (0xFF, 0xF8, 0xEC), "purple": (0x6A, 0x3A, 0x9C)}
 
+# The purple people have a lighter skin tone. Brown on other pieces stays.
+SKIN = (0x8F, 0x56, 0x3B)
+PURPLE_SKIN = (0xFF, 0xD7, 0x99)
+PEOPLE = ["king", "queen", "bishop"]
+
 here = Path(__file__).resolve().parent
 drawings = here.parent.parent / "icons" / "chess pieces"
 (here / "pieces").mkdir(exist_ok=True)
@@ -24,4 +29,6 @@ for name in ["king", "queen", "rook", "bishop", "horse", "pawn"]:
             for y in range(piece.height):
                 if pixels[x, y][:3] == GREEN:
                     pixels[x, y] = (*color, pixels[x, y][3])
+                elif team == "purple" and name in PEOPLE and pixels[x, y][:3] == SKIN:
+                    pixels[x, y] = (*PURPLE_SKIN, pixels[x, y][3])
         piece.save(here / "pieces" / f"{team}-{name}.png")
