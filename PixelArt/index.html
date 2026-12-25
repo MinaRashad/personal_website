@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Art - Mina Eskandar</title>
+    <meta name="description" content="Pixel art by Mina Eskandar. Free for non-commercial use with credit (CC BY-NC 4.0).">
+    <link rel="stylesheet" href="../fonts.css">
+    <link rel="stylesheet" href="../theme.css">
+    <style>
+        :root { --accent: #d77bba; }
+        body {
+            background: radial-gradient(circle at center, #0a0a1a 0%, #000 100%) fixed;
+            font-family: Pixel, Courier, monospace;
+            height: auto;
+            min-height: 100vh;
+            width: auto;
+            padding: 80px 20px;
+        }
+        a { color: var(--accent); }
+        .back-to-map {
+            position: fixed; top: 20px; left: 20px; z-index: 10;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid var(--accent);
+            padding: 10px 15px;
+            text-decoration: none;
+            font-size: 14px;
+            letter-spacing: 2px;
+        }
+        .back-to-map:hover, .back-to-map:focus-visible { background: var(--accent); color: #000; }
+        main { max-width: 1000px; margin: 0 auto; }
+        h1 { font-size: 3rem; color: var(--text-hi); text-align: center; margin-bottom: 20px; }
+        .intro { max-width: 600px; margin: 0 auto 40px; line-height: 1.6; }
+        .intro p { margin-bottom: 12px; }
+        .credit { display: flex; border: 1px solid var(--accent); background: #0a0a16; }
+        .credit code { flex: 1; min-width: 0; padding: 12px; font-size: 13px; color: var(--text-hi); overflow-wrap: anywhere; }
+        .credit button {
+            font: inherit; font-size: 13px; padding: 0 16px; cursor: pointer;
+            border: 0; background: var(--accent); color: #000;
+        }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+        .piece {
+            display: block; text-decoration: none; color: var(--text);
+            background: #0f0f1e; border: 1px solid var(--border);
+        }
+        .piece:hover, .piece:focus-visible { border-color: var(--accent); outline: none; }
+        /* a mid-tone backdrop, so black and white pieces both stay visible */
+        .piece .art { display: grid; place-items: center; height: 170px; background: #4a4a66; }
+        .piece img { width: 128px; height: 128px; object-fit: contain; image-rendering: pixelated; }
+        .piece .name { padding: 10px 12px 2px; color: var(--text-hi); font-size: 15px; }
+        .piece .meta { padding: 0 12px 10px; font-size: 12px; color: var(--text-mid); }
+        .piece .get { display: block; padding: 8px 12px; font-size: 12px; color: var(--accent); border-top: 1px solid var(--border); }
+        .piece:hover .get, .piece:focus-visible .get { background: var(--accent); color: #000; }
+    </style>
+</head>
+<body>
+    <a href="../index.html" class="back-to-map">&lt; BACK TO MAP</a>
+    <main>
+        <h1>Pixel Art</h1>
+        <div class="intro">
+            <p>I drew these for this website using Aseprite. If you like any of them, you can use them in your own projects. Just give me credit with a link back here, and please don't sell them or use them in anything commercial.</p>
+            <p>The license is <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="license noopener">CC BY-NC 4.0</a>.</p>
+            <p>You can copy this:</p>
+            <div class="credit">
+                <code id="credit">Pixel art by Mina Eskandar - https://me.minaeskandar.com (CC BY-NC 4.0)</code>
+                <button id="copy" type="button">COPY</button>
+            </div>
+        </div>
+        <div class="grid" id="grid"></div>
+        <noscript><p>This gallery needs JavaScript.</p></noscript>
+    </main>
+    <script>
+        // To add a piece: put the file in icons/ and add a line here.
+        const pieces = [
+            { name: 'Planet',            file: 'planets/planet-1-a.gif', size: '27x27', animated: true },
+            { name: 'Spy Eye',           file: 'spy-eye.gif',            size: '32x32', animated: true },
+            { name: 'Gaming',            file: 'game.gif',               size: '32x32', animated: true },
+            { name: 'FOSS Daemon',       file: 'FOSS_daemon.png',        size: '32x32' },
+            { name: 'Punk Rat',          file: 'punk_rat.png',           size: '32x32' },
+            { name: 'Cool Guy',          file: 'cool.png',               size: '32x32' },
+            { name: 'Museum',            file: 'museum.png',             size: '32x32' },
+            { name: 'Computer',          file: 'computer.png',           size: '32x32' },
+            { name: 'Websites',          file: 'websites.png',           size: '32x32' },
+            { name: 'Download Internet', file: 'download_the_internet.png', size: '32x32' },
+            { name: 'Terminal',          file: 'selfhost_apps.png',      size: '32x32' },
+            { name: 'Logs',              file: 'Logs.png',               size: '32x32' },
+            { name: 'Spell Book',        file: 'book.png',               size: '32x32' },
+            { name: 'Scroll',            file: 'scroll.png',             size: '32x32' },
+            { name: 'Trading Card',      file: 'yugioh-card.png',        size: '32x32' },
+            { name: 'Playing Cards',     file: 'cards.png',              size: '32x32' },
+            { name: 'Spade',             file: 'spade.png',              size: '32x32' },
+            { name: 'Heart',             file: 'heart.png',              size: '32x32' },
+            { name: 'Key',               file: 'key.png',                size: '32x32' },
+            { name: 'Music',             file: 'Music.png',              size: '32x32' },
+            { name: 'Paper Plane',       file: 'message.png',            size: '32x32' },
+            { name: 'Airplane',          file: 'plane.png',              size: '32x32' }
+        ];
+
+        const make = (tag, cls, text) => {
+            const n = document.createElement(tag);
+            n.className = cls;
+            if (text) n.textContent = text;
+            return n;
+        };
+        const grid = document.getElementById('grid');
+        for (const p of pieces) {
+            const a = make('a', 'piece');
+            a.href = '../icons/' + p.file;
+            a.download = '';
+            a.setAttribute('aria-label', `Download ${p.name}`);
+            const art = make('div', 'art');
+            const img = document.createElement('img');
+            img.src = a.href;
+            img.alt = p.name;
+            art.append(img);
+            a.append(art,
+                make('div', 'name', p.name),
+                make('div', 'meta', p.size + (p.animated ? ' / animated' : '')),
+                make('span', 'get', 'DOWNLOAD'));
+            grid.append(a);
+        }
+
+        const copy = document.getElementById('copy');
+        copy.addEventListener('click', async () => {
+            const credit = document.getElementById('credit');
+            try {
+                await navigator.clipboard.writeText(credit.textContent);
+                copy.textContent = 'COPIED!';
+            } catch (e) {           // clipboard blocked: select the text instead
+                getSelection().selectAllChildren(credit);
+                copy.textContent = 'CTRL+C';
+            }
+            setTimeout(() => copy.textContent = 'COPY', 2000);
+        });
+    </script>
+</body>
+</html>

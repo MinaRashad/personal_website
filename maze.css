@@ -349,6 +349,32 @@ body.term-open #panel { opacity: 0.2; }
 /* Toolbar */
 #toolbar { position: absolute; right: 24px; bottom: 24px; display: flex; gap: 8px; }
 
+/* Welcome note: the map behind it is dimmed, blurred and frozen (see maze.js) */
+#welcome-dim {
+  position: fixed; inset: 0; z-index: 104;
+  background: rgba(2, 2, 8, 0.72);
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.35s;
+}
+body.welcoming #welcome-dim { opacity: 1; pointer-events: auto; }
+body.welcoming #stage *, body.welcoming #stage *::before, body.welcoming #stage *::after { animation-play-state: paused !important; }
+#welcome {
+  position: fixed; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px); overflow-y: auto;
+  z-index: 105;
+  padding: 24px;
+  background: rgba(8, 8, 22, 0.97);
+  border: 2px solid var(--accent);
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.6);
+}
+#welcome[hidden] { display: none; }
+#welcome h1 { color: var(--text-hi); font-size: 28px; margin-bottom: 14px; }
+#welcome p { color: var(--text); font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
+#welcome .btn { margin-top: 4px; padding: 9px 14px; font-size: 13px; }
+
 /* Toast */
 #toast {
   position: fixed; left: 50%; top: 22px;

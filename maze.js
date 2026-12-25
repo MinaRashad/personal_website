@@ -30,7 +30,8 @@ const MAZE = {
       href: 'Chat/index.html',
       theme: '#4dd0ff', hum: 146.8,
       exits: {
-        east: { to: 'about_node', note: 'Back to Archive' }
+        east: { to: 'about_node', note: 'Back to Archive' },
+        south: { to: 'pixel_art_node', note: 'Pixel Art' }
       }
     },
     'museum_node': {
@@ -162,7 +163,20 @@ const MAZE = {
       theme: '#46e0c8', hum: 123.5,
       exits: {
         north: { to: 'about_node', note: 'Archive' },
+        west: { to: 'pixel_art_node', note: 'Pixel Art' },
         south: { to: 'neighbours_node', note: 'Net Neighbours' }
+      }
+    },
+    'pixel_art_node': {
+      type: 'room',
+      name: 'Pixel Art',
+      desc: 'The pixel art I drew for this website. You can use it too (not commercially), just give me credit.',
+      image: 'icons/cool.png',
+      href: 'PixelArt/index.html',
+      theme: '#d77bba', hum: 155.6,
+      exits: {
+        north: { to: 'chat_node', note: 'Live Chat' },
+        east: { to: 'blog_node', note: 'Terminal Log' }
       }
     },
     'neighbours_node': {
@@ -461,6 +475,7 @@ let odometer = parseFloat(store.get('maze.ly', '0')) || 0;
 
 function resizeSpace() {
   W = window.innerWidth; H = window.innerHeight;
+  skyDrawn = false; // resizing clears the canvases
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   cosmos.resize(W, H, DPR);
   cosmos.setStep(M.dx, M.dy);
@@ -513,9 +528,14 @@ function addDistance(ly) {
 }
 
 let lastFrame = performance.now();
+let skyDrawn = false;
 function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+
+  // hold the sky still behind the welcome note, so nothing competes with it
+  if (!welcomeEl.hidden && skyDrawn) { requestAnimationFrame(frame); return; }
+  skyDrawn = true;
 
   // ease the mouse parallax
   const pk = Math.min(1, dt * 3);
@@ -931,6 +951,25 @@ window.addEventListener('pageshow', e => {
 });
 
 /* ============================================================
+   Welcome note (first visit only)
+   ============================================================ */
+const welcomeEl = $('#welcome');
+function openWelcome() {
+  welcomeEl.hidden = false;
+  document.body.classList.add('welcoming');
+  $('#welcome-close').focus({ preventScroll: true });
+}
+function closeWelcome() {
+  if (welcomeEl.hidden) return;
+  welcomeEl.hidden = true;
+  document.body.classList.remove('welcoming');
+  store.set('maze.welcomed', '1');
+}
+$('#welcome-close').addEventListener('click', closeWelcome);
+// clicking anywhere outside the note also closes it
+window.addEventListener('pointerdown', e => { if (!welcomeEl.contains(e.target)) closeWelcome(); });
+
+/* ============================================================
    Terminal
    ============================================================ */
 const term = $('#term'), termLog = $('#term-log'), termInput = $('#term-input');
@@ -988,6 +1027,7 @@ function runCommand(raw) {
         'goto <sector>   warp to a charted sector   e.g. goto museum',
         'status          exploration progress',
         'whoami          identify yourself',
+        'note            read the welcome note again',
         'sound on|off    toggle audio',
         'reset           return to the archive',
         'clear           clear this screen',
@@ -1031,6 +1071,8 @@ function runCommand(raw) {
       out(`visitor // unregistered traveller // sector (${signed(p[0])},${signed(p[1])})`);
       break;
     }
+
+    case 'note': closeTerm(); setTimeout(openWelcome, 40); break;
 
     case 'sound': case 'audio':
       if (/^(on|1)$/i.test(arg)) { Sound.init(); Sound.toggle(true); out('sound on', 'ok'); }
@@ -1095,6 +1137,13 @@ window.addEventListener('keydown', e => {
   if (termOpen) return; // the terminal's own input handles keys
   if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
   const key = e.key.toLowerCase();
+  if (!welcomeEl.hidden) {
+    if (key === 'tab') e.preventDefault(); // the note has a single button, so focus stays on it
+    if (key === 'tab' || key === 'shift') return;
+    closeWelcome();
+    // Enter, Space and Esc only close the note; other keys also do their usual job
+    if (key === 'enter' || key === ' ' || key === 'escape') { e.preventDefault(); return; }
+  }
   konami(key);
 
   switch (key) {
@@ -1184,4 +1233,5 @@ updatePanel(currentId);
 updateCount();
 refreshSoundButton();
 checkAchievements();
+if (store.get('maze.welcomed', '0') !== '1') openWelcome();
 requestAnimationFrame(frame);
