@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEVLOG_003: GOODBYE_XOR | Terminal Logs</title>
+    <link rel="stylesheet" href="../../fonts.css">
+    <link rel="stylesheet" href="../blog.css">
+	  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.css" integrity="sha384-zB1R0rpPzHqg7Kpt0Aljp8JPLqbXI3bhnPWROx27a9N0Ll6ZP/+DiW/UqRcLbRjq" crossorigin="anonymous">
+	  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.js" integrity="sha384-y23I5Q6l+B6vatafAwxRu/0oK/79VlbSz7Q9aiSZUvyWYIYsd+qj+o24G5ZU2zJz" crossorigin="anonymous"></script>
+	  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/contrib/auto-render.min.js" integrity="sha384-kWPLUVMOks5AQFrykwIup5lo0m3iMkkHrD0uJ4H5cjeGihAutqP0yW0J6dpFiVkI" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script>
+
+	
+</head>
+<body>
+    <div class="terminal-container">
+        <a href="../index.html" class="back-link">&lt; BACK TO LOGS</a>
+
+        <article>
+            <header>
+                <h1 class="prompt">ULTRA_POKER // GOODBYE_XOR<span class="cursor"></span></h1>
+                <div class="post-meta">DATE: 2026-12-25 | STATUS: DECLASSIFIED</div>
+                <div class="post-links">
+                    <a href="../../Projects/UltraPoker/index.html" class="post-link-btn">[ PLAY ULTRA POKER ]</a>
+                    <a href="ultra-poker.html" class="post-link-btn">[ READ PART 1 ]</a>
+                </div>
+            </header>
+
+            <section class="content">
+
+                <h2>01 // The problem with XOR</h2>
+                <p>
+                    &emsp;&emsp;&emsp;In the <a href="ultra-poker.html">first post</a>, I said that I used XOR to encrypt the deck
+                    and that it is very insecure. I left it there because it was a proof of concept. Now I replaced it,
+                    so let me show you how bad it was.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;Remember that every player shuffles the deck and encrypts all of it with one key.
+                    There are 130 cards and everyone knows they are just the numbers from 0 to 129. The last player to shuffle
+                    gets a deck that looks like this, where \(K\) is the keys of all the previous players combined:
+                    \[v_i = c_i \oplus K\]
+                    That player does not know \(K\), but they can guess. The first value has to be one of the 130 cards,
+                    so there are only 130 possible keys:
+                    \[K = v_1 \oplus c\]
+                    Try each one on the whole deck. A wrong key gives you numbers that are not cards. In the end only two keys are left:
+                    the right one, and the right one with its last bit flipped, because flipping the last bit of 0 to 129 gives you 0 to 129 again.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;So the last player could read almost the whole deck before shuffling it, then shuffle it themselves.
+                    Now they know where every card is. The worst part is that no one would notice, because they did not break any rule.
+                </p>
+
+                <h2>02 // What we need</h2>
+                <p>
+                    &emsp;&emsp;&emsp;We still need the encryption to be commutative, so that keys can be added and removed in any order:
+                    \[f_1(f_2(X)) = f_2(f_1(X))\]
+                    But we also need one more thing: if someone knows a card and its encrypted value, they should still not be able to find the key.
+                    This is exactly what XOR does not have.
+                </p>
+
+                <h2>03 // Elliptic curves</h2>
+                <p>
+                    &emsp;&emsp;&emsp;You can think of an elliptic curve as a set of points with a way to add them together.
+                    If you can add points, you can also multiply a point by a number, which is just adding it to itself many times:
+                    \[3P = P + P + P\]
+                    Now let's make every card a point \(P\) and every key a big random number \(k\). To encrypt, we multiply:
+                    \[f_k(P) = kP\]
+                    It is commutative, because multiplying by \(a\) then \(b\) is the same as multiplying by \(b\) then \(a\):
+                    \[a(bP) = (ab)P = b(aP)\]
+                    To decrypt, we multiply by the inverse of the key:
+                    \[k^{-1}(kP) = P\]
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;Going from \(k\) and \(P\) to \(kP\) is fast. Going back from \(P\) and \(kP\) to \(k\) is the
+                    <b>discrete logarithm problem</b>, and no one knows how to do it in a reasonable time with a normal computer.
+                    So even if you know the card, you can't find the key.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;The curve I used is called ristretto255. The number of points in it is a prime number, so every key has an inverse.
+                    I did not write the curve math myself, because this is the kind of code where a small mistake breaks everything.
+                    I used a library called <a href="https://github.com/paulmillr/noble-curves" target="_blank" rel="noopener noreferrer">noble-curves</a>.
+                </p>
+
+                <h2>04 // Turning cards into points</h2>
+                <p>
+                    &emsp;&emsp;&emsp;How do we turn a card into a point? The first idea is to take one point \(G\) and say that card 1 is \(G\),
+                    card 2 is \(2G\), card 3 is \(3G\) and so on. It looks fine but it has a problem. After encryption, card 2 is still
+                    double card 1:
+                    \[k(2G) = 2(kG)\]
+                    So anyone can double the values and see which ones match. We are back to reading the deck!
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;Instead, each card's name goes through a hash function that gives a point on the curve.
+                    Everyone can calculate the same points, but no one knows how one card is related to another.
+                </p>
+
+                <h2>05 // Key splitting still works</h2>
+                <p>
+                    &emsp;&emsp;&emsp;In the first post, I used Shamir's secret sharing so that the game can continue when a player leaves.
+                    It needs to work modulo a prime number. The size of the curve is already a prime, so I used that one:
+                    \[\ell = 2^{252} + 27742317777372353535851937790883648493\]
+                    The rest of the method is the same. The keys are just much bigger now, about 252 bits instead of 32.
+                </p>
+
+                <h2>06 // Did it work?</h2>
+                <p>
+                    &emsp;&emsp;&emsp;I turned the attack from section 1 into a test. On XOR, it finds the key every time.
+                    On the new encryption, it finds nothing. One attack failing does not prove that something is secure, but this one was the hole
+                    I wanted to close.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;It is not free. XOR was instant, and now shuffling takes around 2 seconds on my computer. I think it is worth it.
+                </p>
+
+                <h2>07 // What is still not solved</h2>
+                <p>
+                    &emsp;&emsp;&emsp;A player can still ruin the deck, for example by copying or swapping cards that they can't read.
+                    They don't learn anything from it, but the game can break. In the first post I said it is impossible to show which player did it.
+                    With this encryption it might be possible, because a player can prove that they used their key correctly without showing it.
+                    This is called a zero-knowledge proof. Maybe that is part 3.
+                </p>
+
+            </section>
+        </article>
+    </div>
+</body>
+</html>
