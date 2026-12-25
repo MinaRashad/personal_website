@@ -30,8 +30,7 @@ const MAZE = {
       href: 'Chat/index.html',
       theme: '#4dd0ff', hum: 146.8,
       exits: {
-        east: { to: 'about_node', note: 'Back to Archive' },
-        south: { to: 'pixel_art_node', note: 'Pixel Art' }
+        east: { to: 'about_node', note: 'Back to Archive' }
       }
     },
     'museum_node': {
@@ -177,20 +176,7 @@ const MAZE = {
       theme: '#46e0c8', hum: 123.5,
       exits: {
         north: { to: 'about_node', note: 'Archive' },
-        west: { to: 'pixel_art_node', note: 'Pixel Art' },
         south: { to: 'neighbours_node', note: 'Net Neighbours' }
-      }
-    },
-    'pixel_art_node': {
-      type: 'room',
-      name: 'Pixel Art',
-      desc: 'The pixel art I drew for this website. You can use it too (not commercially), just give me credit.',
-      image: 'icons/cool.png',
-      href: 'PixelArt/index.html',
-      theme: '#d77bba', hum: 155.6,
-      exits: {
-        north: { to: 'chat_node', note: 'Live Chat' },
-        east: { to: 'blog_node', note: 'Terminal Log' }
       }
     },
     'neighbours_node': {
@@ -230,14 +216,14 @@ const MAZE = {
     /* ---- Secret sector -------------------------------------------------
        Hidden until the visitor charts every other sector (or enters the
        Konami code). It then appears as an extra exit WEST of Live Chat.
-       Give it an `href` to turn it into a real page.                     */
+       Inside is the pixel art, and a voice message for whoever got here. */
     'signal_node': {
       type: 'room',
       hidden: true,
       name: 'Dead Signal',
       desc: 'An unlisted frequency. Whoever left this transmission wanted it found.',
       image: 'icons/key.png',
-      href: null,
+      href: 'PixelArt/index.html',
       theme: '#ff2bd6', hum: 82.4,
       exits: {
         east: { to: 'chat_node', note: 'Back to Live Chat' }

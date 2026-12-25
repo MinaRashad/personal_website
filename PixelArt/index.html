@@ -38,6 +38,9 @@
             font: inherit; font-size: 13px; padding: 0 16px; cursor: pointer;
             border: 0; background: var(--accent); color: #000;
         }
+        .message { max-width: 600px; margin: 0 auto 40px; padding: 16px; border: 1px solid var(--accent); background: #0a0a16; }
+        .message p { margin-bottom: 12px; color: var(--text-hi); }
+        .message audio { display: block; width: 100%; }
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
         .piece {
             display: block; text-decoration: none; color: var(--text);
@@ -57,6 +60,11 @@
     <a href="../index.html" class="back-to-map">&lt; BACK TO MAP</a>
     <main>
         <h1>Pixel Art</h1>
+        <!-- Save the recording as PixelArt/message.mp3 and this box appears by itself. -->
+        <section class="message" id="message" hidden>
+            <p>You found the signal. I left a message for you.</p>
+            <audio id="message-audio" controls preload="metadata"></audio>
+        </section>
         <div class="intro">
             <p>I drew these for this website using Aseprite. If you like any of them, you can use them in your own projects. Just give me credit with a link back here, and please don't sell them or use them in anything commercial.</p>
             <p>The license is <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="license noopener">CC BY-NC 4.0</a>.</p>
@@ -70,8 +78,22 @@
         <noscript><p>This gallery needs JavaScript.</p></noscript>
     </main>
     <script>
-        // To add a piece: put the file in icons/ and add a line here.
+        // To add a piece: put the file in icons/ and add a line here (paths start from icons/).
         const pieces = [
+            { name: 'Anime Smile', file: 'anime_smile.png', size: '32x32' },
+            { name: 'White King', file: '../Projects/Chess/pieces/white-king.png', size: '32x32' },
+            { name: 'White Queen', file: '../Projects/Chess/pieces/white-queen.png', size: '32x32' },
+            { name: 'White Rook', file: '../Projects/Chess/pieces/white-rook.png', size: '32x32' },
+            { name: 'White Bishop', file: '../Projects/Chess/pieces/white-bishop.png', size: '32x32' },
+            { name: 'White Knight', file: '../Projects/Chess/pieces/white-horse.png', size: '32x32' },
+            { name: 'White Pawn', file: '../Projects/Chess/pieces/white-pawn.png', size: '32x32' },
+            { name: 'Purple King', file: '../Projects/Chess/pieces/purple-king.png', size: '32x32' },
+            { name: 'Purple Queen', file: '../Projects/Chess/pieces/purple-queen.png', size: '32x32' },
+            { name: 'Purple Rook', file: '../Projects/Chess/pieces/purple-rook.png', size: '32x32' },
+            { name: 'Purple Bishop', file: '../Projects/Chess/pieces/purple-bishop.png', size: '32x32' },
+            { name: 'Purple Knight', file: '../Projects/Chess/pieces/purple-horse.png', size: '32x32' },
+            { name: 'Purple Pawn', file: '../Projects/Chess/pieces/purple-pawn.png', size: '32x32' },
+            { name: "folklor'ed", file: "../Projects/folklor'ed/folklored.icon.png", size: '32x32' },
             { name: 'Planet',            file: 'planets/planet-1-a.gif', size: '27x27', animated: true },
             { name: 'Spy Eye',           file: 'spy-eye.gif',            size: '32x32', animated: true },
             { name: 'Gaming',            file: 'game.gif',               size: '32x32', animated: true },
@@ -119,6 +141,10 @@
                 make('span', 'get', 'DOWNLOAD'));
             grid.append(a);
         }
+
+        const audio = document.getElementById('message-audio');
+        audio.addEventListener('loadedmetadata', () => document.getElementById('message').hidden = false);
+        audio.src = 'message.ogg';
 
         const copy = document.getElementById('copy');
         copy.addEventListener('click', async () => {
