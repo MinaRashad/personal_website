@@ -113,7 +113,8 @@ const MAZE = {
       href: 'Projects/CardsOfFate/CoK.html',
       theme: '#d46bff', hum: 196,
       exits: {
-          west: { to: 'folklored_node', note: 'Back to Cards' },
+        west: { to: 'folklored_node', note: "folklor'ed" },
+        south: { to: 'chess_node', note: 'Chess' }
       }
     },
     'folklored_node': {
@@ -137,7 +138,20 @@ const MAZE = {
       href: 'Projects/UltraPoker/index.html',
       theme: '#ffd166', hum: 196,
       exits: {
-        north: { to: 'folklored_node', note: "folklor'ed" }
+        north: { to: 'folklored_node', note: "folklor'ed" },
+        east: { to: 'chess_node', note: 'Chess' }
+      }
+    },
+    'chess_node': {
+      type: 'room',
+      name: 'Chess',
+      desc: 'Play chess with a friend. Just send them a link, no accounts needed.',
+      image: 'icons/chess.svg',
+      href: 'Projects/Chess/index.html',
+      theme: '#9badff', hum: 174.6,
+      exits: {
+        north: { to: 'Cards of Fate', note: 'Cards of Fate' },
+        west: { to: 'ultra_poker_node', note: 'Ultra Poker' }
       }
     },
     'blog_node': {
