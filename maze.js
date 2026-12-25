@@ -114,9 +114,6 @@ const MAZE = {
       theme: '#d46bff', hum: 196,
       exits: {
           west: { to: 'folklored_node', note: 'Back to Cards' },
-          north: { to: 'cyber_rat_node', note: 'Cyber-Rat Labyrinth' },
-
-
       }
     },
     'folklored_node': {
@@ -141,17 +138,6 @@ const MAZE = {
       theme: '#ffd166', hum: 196,
       exits: {
         north: { to: 'folklored_node', note: "folklor'ed" }
-      }
-    },
-    'cyber_rat_node': {
-      type: 'room',
-      name: 'Cyber-Rat Labyrinth',
-      image: 'icons/punk_rat.png',
-      desc: 'A simulated reality where a silicon-based rodent must navigate a procedurally generated maze using experimental search heuristics. Warning: Rodent may become self-aware.',
-      href: 'Projects/Micromous_sim/index.html',
-      theme: '#b4ff5c', hum: 174.6,
-      exits: {
-        south: { to: 'Cards of Fate', note: 'Back to Cards' }
       }
     },
     'blog_node': {
