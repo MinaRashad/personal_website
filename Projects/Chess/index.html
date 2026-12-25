@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../../fonts.css">
   <link rel="stylesheet" href="../../theme.css">
   <style>
-    :root { --accent: #9badff; --light: #a9a5d6; --dark: #57528f; --size: min(94vw, calc(100vh - 170px), 640px); }
+    :root { --accent: #9badff; --light: #e3c9a0; --dark: #a8794f; --size: min(94vw, calc(100vh - 170px), 640px); }
     body {
       background: radial-gradient(circle at center, #0a0a1a 0%, #000 100%) fixed;
       font-family: Pixel, Courier, monospace;
@@ -24,6 +24,7 @@
     .btn:hover:not(:disabled), .btn:focus-visible, .btn.main { background: var(--accent); color: #000; outline: none; }
     .btn.main:hover:not(:disabled), .btn.main:focus-visible { background: #fff; }
     .btn:disabled { opacity: 0.4; cursor: default; }
+    #sound { margin-left: auto; }
     header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
     h1 { font-size: 24px; color: var(--text-hi); }
 
@@ -61,9 +62,8 @@
       paint-order: stroke fill; -webkit-text-stroke: calc(var(--size) / 130) #14122b; color: #fff;
     }
     .piece.b { color: #2b2750; -webkit-text-stroke-color: #e6e4ff; }
-    .piece img { width: calc(var(--size) / 9.5); display: block; image-rendering: pixelated; }
+    .piece img { width: calc(var(--size) / 8.7); display: block; image-rendering: pixelated; }
     .coord { position: absolute; font-size: 10px; color: #14122b; pointer-events: none; }
-    .dark .coord { color: #e0e0ff; }
     .coord.rank { left: 3px; top: 2px; } .coord.file { right: 3px; bottom: 2px; }
     #promotion {
       position: absolute; inset: 34px 0 34px; z-index: 5; background: rgba(5, 5, 12, 0.75);
@@ -85,6 +85,7 @@
   <header>
     <a class="btn" href="../../index.html">&lt; MAP</a>
     <h1>Chess</h1>
+    <button class="btn" id="sound" type="button"></button>
   </header>
 
   <section id="lobby">
@@ -131,14 +132,13 @@
   <script src="../../multiplayer/connection.js"></script>
   <script src="../../multiplayer/room.js"></script>
   <script src="rules.js"></script>
+  <script src="sounds.js"></script>
   <script>
-    /* To use your own drawings, add an image for each piece here, for example
-       { K: "pieces/white-king.png", k: "pieces/black-king.png" }.
-       Capital letters are white. Pieces without an image use a text symbol. */
-    const PIECE_IMAGES = {};
+    /* Made from the drawings in icons/chess pieces by make-pieces.py */
+    const PIECE_NAMES = { k: "king", q: "queen", r: "rook", b: "bishop", n: "horse", p: "pawn" };
     const SYMBOLS = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
     const NAMES = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
-    const COLORS = { w: "White", b: "Black" };
+    const COLORS = { w: "White", b: "Purple" };
 
     const $ = (id) => document.getElementById(id);
     const el = (tag, cls = "", text = "") => {
@@ -162,11 +162,12 @@
 
     function pieceNode(piece) {
       const n = el("span", `piece ${Chess.color(piece)}`);
-      if (PIECE_IMAGES[piece]) {
-        const img = document.createElement("img");
-        img.src = PIECE_IMAGES[piece]; img.alt = "";
-        n.append(img);
-      } else n.textContent = SYMBOLS[piece.toLowerCase()] + "\uFE0E"; // never as an emoji
+      const kind = piece.toLowerCase();
+      const img = document.createElement("img");
+      img.src = `pieces/${Chess.color(piece) === "w" ? "white" : "purple"}-${PIECE_NAMES[kind]}.png`;
+      img.alt = "";
+      img.addEventListener("error", () => { n.textContent = SYMBOLS[kind] + "\uFE0E"; }); // a symbol, never an emoji
+      n.append(img);
       return n;
     }
 
@@ -247,11 +248,14 @@
       $("lobby").hidden = true;
       $("game").hidden = false;
       render();
+      ChessSounds.play("start");
     }
 
-    function finish(text) {
+    /** @param {string} [sound] "win", "lose" or "draw" */
+    function finish(text, sound = "draw") {
       if (over) return;
       over = text;
+      ChessSounds.play(sound, 0.3); // after the sound of the last move
       selected = drawOffer = null;
       $("promotion").hidden = true;
       render();
@@ -265,10 +269,13 @@
 
     /** Play a move on this screen. @returns {boolean} false if it was not legal. */
     function apply(move) {
-      if (!game.move(move)) return false;
+      const played = game.move(move);
+      if (!played) return false;
       selected = drawOffer = null;
       const result = game.result();
-      if (result) finish(winText(result.winner, result.reason));
+      ChessSounds.play(played.san.endsWith("+") ? "check" : played.promotion ? "promote" : played.castle ? "castle" :
+        played.san.includes("x") ? "capture" : "move");
+      if (result) finish(winText(result.winner, result.reason), !result.winner ? "draw" : !room || result.winner === myColor ? "win" : "lose");
       else render();
       return true;
     }
@@ -287,6 +294,7 @@
       if (options.length > 1) return askPromotion(selected, s);
       if (options.length === 1) return playMine({ from: selected, to: s });
       selected = Chess.color(game.board[s]) === game.turn && s !== selected ? s : null;
+      if (selected !== null) ChessSounds.play("select");
       render();
     });
 
@@ -309,9 +317,9 @@
 
     $("resign").addEventListener("click", () => {
       if ($("resign").textContent === "RESIGN") { $("resign").textContent = "SURE?"; return; }
-      if (!room) return finish(`${COLORS[game.turn]} resigned. ${COLORS[game.turn === "w" ? "b" : "w"]} wins!`);
+      if (!room) return finish(`${COLORS[game.turn]} resigned. ${COLORS[game.turn === "w" ? "b" : "w"]} wins!`, "win");
       room.send("resign");
-      finish(`You resigned. ${opponent} wins.`);
+      finish(`You resigned. ${opponent} wins.`, "lose");
     });
 
     $("draw").addEventListener("click", () => {
@@ -332,6 +340,17 @@
     function startAgain() {
       if (wantsAgain.me && wantsAgain.them) newGame(myColor === "w" ? "b" : "w"); // swap colours
     }
+
+    function showSound() {
+      $("sound").textContent = ChessSounds.muted ? "SOUND: OFF" : "SOUND: ON";
+      $("sound").setAttribute("aria-pressed", String(!ChessSounds.muted));
+    }
+    $("sound").addEventListener("click", () => {
+      ChessSounds.muted = !ChessSounds.muted;
+      showSound();
+      ChessSounds.play("move");
+    });
+    showSound();
 
     $("exit").addEventListener("click", () => {
       room?.leave();
@@ -376,10 +395,10 @@
           r.leave(`${opponent} sent a move that is not allowed, so the game was stopped.`);
         }
       });
-      listen("resign", () => finish(`${opponent} resigned. You win!`));
-      listen("draw-offer", () => { if (!over && game.turn === myColor) { drawOffer = "theirs"; render(); } });
+      listen("resign", () => finish(`${opponent} resigned. You win!`, "win"));
+      listen("draw-offer", () => { if (!over && game.turn === myColor) { drawOffer = "theirs"; ChessSounds.play("notify"); render(); } });
       listen("draw-accept", () => { if (drawOffer === "mine") finish(`${opponent} agreed to a draw.`); });
-      listen("again", () => { if (over) { wantsAgain.them = true; render(); startAgain(); } });
+      listen("again", () => { if (over) { wantsAgain.them = true; ChessSounds.play("notify"); render(); startAgain(); } });
       return r;
     }
 

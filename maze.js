@@ -146,7 +146,7 @@ const MAZE = {
       type: 'room',
       name: 'Chess',
       desc: 'Play chess with a friend. Just send them a link, no accounts needed.',
-      image: 'icons/chess.svg',
+      image: 'icons/chess.png',
       href: 'Projects/Chess/index.html',
       theme: '#9badff', hum: 174.6,
       exits: {
