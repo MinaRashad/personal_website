@@ -66,7 +66,8 @@ const MAZE = {
       theme: '#e9c46a', hum: 155.6,
       exits: {
         south: { to: 'museum_books_node', note: 'Books' },
-        east: { to: 'museum_websites_node', note: 'Websites' }
+        east: { to: 'museum_websites_node', note: 'Websites' },
+        north: { to: 'museum_anime_node', note: 'Anime' }
       }
     },
     'museum_websites_node': {
@@ -90,7 +91,20 @@ const MAZE = {
       href: 'Museum/Games/index.html',
       theme: '#f39c12', hum: 164.8,
       exits: {
-        south: { to: 'museum_websites_node', note: 'Websites' }
+        south: { to: 'museum_websites_node', note: 'Websites' },
+        west: { to: 'museum_anime_node', note: 'Anime' }
+      }
+    },
+    'museum_anime_node': {
+      type: 'room',
+      name: 'Anime',
+      desc: 'Everything I watched, what I am watching now and what is next, with my ratings.',
+      image: 'icons/anime_smile.png',
+      href: 'Museum/Anime/index.html',
+      theme: '#ff7eb6', hum: 174.6,
+      exits: {
+        south: { to: 'museum_apps_node', note: 'Apps' },
+        east: { to: 'museum_games_node', note: 'Games' }
       }
     },
     'projects_node_1': {

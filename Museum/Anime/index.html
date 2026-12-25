@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Museum - Anime - Mina Eskandar</title>
+    <link rel="stylesheet" href="../../fonts.css">
+    <link rel="stylesheet" href="../../theme.css">
+    <style>
+        body {
+            background: #000;
+            color: var(--text);
+            font-family: Pixel, Courier, monospace;
+            min-height: 100vh;
+            margin: 0;
+            padding: 80px 20px;
+        }
+
+        .back-to-map {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 10px 15px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s ease;
+            box-shadow: 4px 4px 0px rgba(122, 106, 234, 0.2);
+        }
+
+        .back-to-map:hover {
+            background: var(--accent);
+            color: #000;
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px rgba(122, 106, 234, 0.4);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        h1 {
+            font-size: 3rem;
+            color: var(--text-hi);
+            text-shadow: 0 0 20px var(--accent);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .header-desc {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            max-width: 700px;
+            margin: 10px auto 0;
+            line-height: 1.6;
+        }
+
+        .content-area {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(15, 15, 30, 0.8);
+            border: 1px solid var(--border);
+            padding: 40px;
+            min-height: 400px;
+            box-shadow: 0 0 35px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Filter Controls */
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 40px;
+            justify-content: center;
+        }
+
+        .filter-btn {
+            background: rgba(10, 10, 20, 0.7);
+            border: 1px solid var(--border);
+            color: var(--text-mid);
+            padding: 10px 20px;
+            font-family: inherit;
+            font-size: 0.8rem;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            box-shadow: 3px 3px 0px rgba(0, 0, 0, 0.5);
+        }
+
+        .filter-btn:hover {
+            border-color: var(--accent);
+            color: var(--text-hi);
+            transform: translate(-2px, -2px);
+            box-shadow: 5px 5px 0px rgba(122, 106, 234, 0.3);
+        }
+
+        .filter-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #000;
+            font-weight: bold;
+            box-shadow: 4px 4px 0px rgba(122, 106, 234, 0.5);
+            transform: translate(-1px, -1px);
+        }
+
+        /* Category Section */
+        .category-section {
+            margin-bottom: 55px;
+        }
+
+        .category-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .category-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 12px;
+            margin-bottom: 28px;
+        }
+
+        .category-title {
+            font-size: 1.25rem;
+            color: var(--accent);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .category-title::before {
+            content: '//';
+            color: var(--text-dim);
+        }
+
+        .category-count {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            border: 1px solid var(--border);
+            padding: 3px 12px;
+            background: rgba(0, 0, 0, 0.5);
+            letter-spacing: 1px;
+        }
+
+        .anime-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 24px;
+        }
+
+        .anime-card {
+            background: rgba(10, 10, 22, 0.85);
+            border: 1px solid var(--border);
+            color: inherit;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.6);
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .anime-card:hover, .anime-card:focus-visible {
+            border-color: var(--accent);
+            transform: translateY(-5px);
+            box-shadow: 6px 6px 0px rgba(122, 106, 234, 0.4);
+        }
+
+        .anime-cover {
+            width: 100%;
+            aspect-ratio: 46 / 65;
+            object-fit: cover;
+            display: block;
+            background: #060610;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .anime-details { padding: 14px; }
+
+        .anime-title {
+            color: var(--text-hi);
+            font-size: 0.95rem;
+            line-height: 1.35;
+            margin: 0;
+        }
+
+        .anime-score {
+            color: var(--accent);
+            font-weight: bold;
+            margin: 8px 0 0;
+        }
+
+        .anime-notes {
+            color: var(--text-mid);
+            font-size: 0.8rem;
+            line-height: 1.5;
+            list-style: none;
+            margin: 8px 0 0;
+            padding: 0;
+        }
+
+        .credit {
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            margin-top: 30px;
+        }
+
+        .credit a { color: var(--accent); }
+
+        @media (max-width: 600px) {
+            body { padding: 80px 12px 30px; }
+            h1 { font-size: 2rem; }
+            .content-area { padding: 20px 14px; }
+            .category-header { gap: 12px; }
+            .category-count { white-space: nowrap; }
+            .anime-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        }
+    </style>
+</head>
+<body>
+    <a href="../../index.html" class="back-to-map">&lt; Back to Map</a>
+
+    <header>
+        <h1>Anime</h1>
+        <p class="header-desc">Everything I watched, what I am watching now and what is next, with my ratings.</p>
+    </header>
+
+    <main class="content-area">
+        <div class="filter-bar" id="filter-bar"></div>
+        <div id="anime-container"></div>
+    </main>
+
+    <p class="credit">Covers from <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a>. They belong to their creators.</p>
+
+    <script>
+        // To add an anime, copy a line. `score` (out of 10) and `notes` are optional.
+        // For the picture, right-click the cover on its anilist.co page and copy the image address.
+        const animeData = {
+            "Long Runs": [
+                { name: "One Piece", score: "10", url: "https://anilist.co/anime/21", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3yMPcKM.jpg" },
+                { name: "Dragon Ball", score: "9", url: "https://anilist.co/anime/223", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx223-scE5uJfXqqj8.png" },
+                { name: "Naruto", score: "7", url: "https://anilist.co/anime/20", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20-dE6UHbFFg1A5.jpg" },
+                { name: "Hunter × Hunter", score: "10", url: "https://anilist.co/anime/11061", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11061-y5gsT1hoHuHw.png" },
+                { name: "Fullmetal Alchemist (2003)", score: "9.5", url: "https://anilist.co/anime/121", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx121-zjmixZ428Mwv.png" },
+                { name: "Death Note", score: "9", url: "https://anilist.co/anime/1535", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-kUgkcrfOrkUM.jpg" },
+                { name: "Attack on Titan", score: "10", url: "https://anilist.co/anime/16498", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg" },
+                { name: "Code Geass", score: "10", url: "https://anilist.co/anime/1575", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1575-hsmWM2ydNm1m.jpg" },
+                { name: "Steins;Gate", score: "10", url: "https://anilist.co/anime/9253", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx9253-tIUXF2gfU8Sg.jpg" },
+                { name: "JoJo's Bizarre Adventure", score: "??", notes: ["Part 1: 7/10", "Part 2: 6/10", "Part 3: 10/10", "Part 4: 9/10", "Part 5: 10/10", "Part 6: 10/10"], url: "https://anilist.co/anime/14719", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx14719-VT5dRzTBSZ0w.jpg" },
+                { name: "Yu-Gi-Oh!", notes: ["Original: 9/10", "GX: 8/10", "5D's: 8/10"], url: "https://anilist.co/anime/481", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx481-Qpqy1TQBOxZO.png" },
+            ],
+            "Modern Shonen": [
+                { name: "My Hero Academia", score: "10", url: "https://anilist.co/anime/21459", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21459-nYh85uj2Fuwr.jpg" },
+                { name: "One Punch Man", score: "9", url: "https://anilist.co/anime/21087", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21087-B5DHjqZ3kW4b.jpg" },
+                { name: "Black Clover", score: "6", url: "https://anilist.co/anime/97940", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx97940-fyh8o7gNbha0.png" },
+                { name: "Chainsaw Man", score: "5", notes: ["Unfinished"], url: "https://anilist.co/anime/127230", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx127230-DdP4vAdssLoz.png" },
+                { name: "Solo Leveling", score: "9", url: "https://anilist.co/anime/151807", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151807-it355ZgzquUd.png" },
+                { name: "The Seven Deadly Sins", score: "8", url: "https://anilist.co/anime/20789", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20789-Ma5ouSYPkru9.jpg" },
+                { name: "Demon Slayer: Kimetsu no Yaiba", notes: ["Watched all of it except the last two movies"], url: "https://anilist.co/anime/101922", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-WBsBl0ClmgYL.jpg" },
+            ],
+            "Fantasy / Isekai": [
+                { name: "Frieren", score: "9", url: "https://anilist.co/anime/154587", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-qQTzQnEJJ3oB.jpg" },
+                { name: "Mushoku Tensei: Jobless Reincarnation", score: "10", notes: ["7/10 if sexual scenes are taken into account"], url: "https://anilist.co/anime/108465", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx108465-1ANspF1EWyFx.jpg" },
+                { name: "Re:ZERO − Starting Life in Another World", score: "9", url: "https://anilist.co/anime/21355", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21355-wRVUrGxpvIQQ.jpg" },
+                { name: "That Time I Got Reincarnated as a Slime", score: "9", url: "https://anilist.co/anime/101280", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101280-tDxCVJm714nt.jpg" },
+                { name: "Overlord", score: "9.5", url: "https://anilist.co/anime/20832", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20832-vUNm5zrYWifc.jpg" },
+                { name: "The Rising of the Shield Hero", score: "9", notes: ["Season 1: 9/10", "Later seasons: 0/10"], url: "https://anilist.co/anime/99263", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx99263-LcazQwdlWzMy.jpg" },
+                { name: "Sword Art Online", score: "7", url: "https://anilist.co/anime/11757", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11757-SxYDUzdr9rh2.jpg" },
+                { name: "Cautious Hero", score: "5", url: "https://anilist.co/anime/105156", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx105156-ZVtxISdoUqnY.png" },
+                { name: "Mashle: Magic and Muscles", url: "https://anilist.co/anime/151801", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151801-XxVf22Le6C8o.png" },
+                { name: "Tsukimichi: Moonlit Fantasy", score: "6", url: "https://anilist.co/anime/125206", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx125206-O2MsOWdW1lVi.jpg" },
+                { name: "Ascendance of a Bookworm", url: "https://anilist.co/anime/108268", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx108268-Dtt82uOi3vq5.jpg" },
+            ],
+            "Fighting / Tournament": [
+                { name: "Baki", score: "doesn't make sense", url: "https://anilist.co/anime/97888", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx97888-tdZ1r7qN1DRs.jpg" },
+                { name: "Hajime no Ippo", score: "9", notes: ["Didn't finish yet"], url: "https://anilist.co/anime/263", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx263-ivVyn9xAgwSZ.png" },
+            ],
+            "Psychological / Dark Fantasy": [
+                { name: "Monster", score: "9", url: "https://anilist.co/anime/19", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx19-gtMC64182sm4.jpg" },
+                { name: "Tokyo Ghoul", score: "7", url: "https://anilist.co/anime/20605", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b20605-k665mVkSug8D.jpg" },
+                { name: "Parasyte", score: "8", url: "https://anilist.co/anime/20623", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20623-dUARfggnNDOe.jpg" },
+                { name: "Erased", score: "4", url: "https://anilist.co/anime/21234", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21234-XmqW39aQ9o7O.jpg" },
+                { name: "The Promised Neverland", score: "10", notes: ["Season 1: 10/10", "Season 2: 3/10"], url: "https://anilist.co/anime/101759", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101759-8UR7r9MNVpz2.jpg" },
+                { name: "Death Parade", score: "??", url: "https://anilist.co/anime/20931", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx20931-bktYqOcxPERi.jpg" },
+                { name: "Another", score: "7", url: "https://anilist.co/anime/11111", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11111-gvvE5bBYsyFo.png" },
+                { name: "Akame ga Kill!", score: "8", url: "https://anilist.co/anime/20613", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20613-HXHpec4bemk5.jpg" },
+                { name: "Rainbow", url: "https://anilist.co/anime/6114", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b6114-pLPszMA7AxbD.jpg" },
+                { name: "Beastars", url: "https://anilist.co/anime/107660", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx107660-hgknnyaLchJW.png" },
+            ],
+            "Adventure / Drama / Unique Worlds": [
+                { name: "Dororo", score: "10", url: "https://anilist.co/anime/101347", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101347-TGaDwEYqLfm1.jpg" },
+                { name: "Dr. Stone", score: "9", notes: ["I did not like the ending at ALL. Complete BS ending for such a unique idea."], url: "https://anilist.co/anime/105333", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx105333-GybuoSoOZfpH.jpg" },
+                { name: "Assassination Classroom", score: "1", url: "https://anilist.co/anime/20755", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20755-dWrhs569YGUO.jpg" },
+                { name: "Berserk", score: "8", notes: ["Author died before finishing"], url: "https://anilist.co/anime/33", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx33-PSwfE5B0gejI.jpg" },
+            ],
+            "Romance / Comedy": [
+                { name: "My Little Monster", score: "7", url: "https://anilist.co/anime/14227", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx14227-VGxPG1xDZG7v.jpg" },
+                { name: "We Never Learn", score: "6", url: "https://anilist.co/anime/103900", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx103900-E3rqgpq4X0Py.jpg" },
+                { name: "Ao-chan Can't Study!", score: "6", url: "https://anilist.co/anime/105989", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx105989-Jooq6bqkeeiP.jpg" },
+                { name: "D-Frag!", score: "6", url: "https://anilist.co/anime/20031", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20031-WOR6bly9HOr1.jpg" },
+                { name: "Grand Blue", score: "8", url: "https://anilist.co/anime/100922", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx100922-uxEhaCsqMMp3.png" },
+            ],
+            "Movies": [
+                { name: "Your Name", score: "9", url: "https://anilist.co/anime/21519", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21519-SUo3ZQuCbYhJ.png" },
+                { name: "A Silent Voice", score: "8", url: "https://anilist.co/anime/20954", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20954-sYRfE5jQRtSB.jpg" },
+                { name: "I Want to Eat Your Pancreas", score: "8.5", url: "https://anilist.co/anime/99750", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx99750-pNyly9d3MEgV.jpg" },
+            ],
+            "Currently Watching": [
+                { name: "That Time I Got Reincarnated as a Slime", notes: ["Season 4"], url: "https://anilist.co/anime/182205", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx182205-q2AeO1owuQbO.jpg" },
+                { name: "Mushoku Tensei: Jobless Reincarnation", notes: ["Season 3"], url: "https://anilist.co/anime/178789", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx178789-hNXjKFzUq7mk.jpg" },
+                { name: "JoJo's Bizarre Adventure", notes: ["Part 7: Steel Ball Run"], url: "https://anilist.co/anime/190327", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx190327-riJNCFL7w9y4.jpg" },
+                { name: "Detective Conan", notes: ["My brother swears it's 10/10 and rewatched it multiple times"], url: "https://anilist.co/anime/235", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx235-MyYT7K3chBdO.jpg" },
+            ],
+            "Reading": [
+                { name: "Solo Leveling", notes: ["Manhwa"], url: "https://anilist.co/manga/105398", image: "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx105398-b673Vt5ZSuz3.jpg" },
+            ],
+            "Plan to Watch": [
+                { name: "Fullmetal Alchemist: Brotherhood", url: "https://anilist.co/anime/5114", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5114-nSWCgQlmOMtj.jpg" },
+                { name: "Bleach", url: "https://anilist.co/anime/269", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx269-d2GmRkJbMopq.png" },
+                { name: "Vinland Saga", url: "https://anilist.co/anime/101348", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101348-2fhDFPCuMNiz.jpg" },
+                { name: "Cowboy Bebop", url: "https://anilist.co/anime/1", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-GCsPm7waJ4kS.png" },
+                { name: "One Outs", url: "https://anilist.co/anime/5040", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5040-9ruuekq2LZKJ.png" },
+                { name: "Mob Psycho 100", url: "https://anilist.co/anime/21507", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21507-6YUSbh2m0N1p.jpg" },
+                { name: "Serial Experiments Lain", url: "https://anilist.co/anime/339", image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx339-xF2wp1NQuQ4r.png" },
+            ],
+        };
+
+        let currentFilter = 'ALL';
+
+        /** Make an element with a class and text. */
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+
+        function renderFilterBar() {
+            const total = Object.values(animeData).reduce((sum, list) => sum + list.length, 0);
+            const filters = [['ALL', total], ...Object.entries(animeData).map(([name, list]) => [name, list.length])];
+            document.getElementById('filter-bar').replaceChildren(...filters.map(([name, count]) => {
+                const button = el('button', 'filter-btn' + (name === currentFilter ? ' active' : ''), `${name} (${count})`);
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(name === currentFilter));
+                button.onclick = () => { currentFilter = name; renderFilterBar(); renderAnime(); };
+                return button;
+            }));
+        }
+
+        function animeCard(anime) {
+            const card = el('a', 'anime-card');
+            card.href = anime.url;
+            card.target = '_blank';
+            card.rel = 'noopener noreferrer';
+
+            const cover = el('img', 'anime-cover');
+            cover.loading = 'lazy';
+            cover.alt = '';
+            cover.src = anime.image;
+            cover.onerror = () => { cover.onerror = null; cover.src = '../../icons/placeholder.svg'; };
+
+            const details = el('div', 'anime-details');
+            details.append(el('h3', 'anime-title', anime.name));
+            if (anime.score) details.append(el('p', 'anime-score', `${anime.score}/10`));
+            if (anime.notes) {
+                const notes = el('ul', 'anime-notes');
+                notes.append(...anime.notes.map((note) => el('li', '', note)));
+                details.append(notes);
+            }
+            card.append(cover, details);
+            return card;
+        }
+
+        function renderAnime() {
+            const shown = Object.entries(animeData).filter(([name]) => currentFilter === 'ALL' || name === currentFilter);
+            document.getElementById('anime-container').replaceChildren(...shown.map(([name, list]) => {
+                const section = el('section', 'category-section');
+                const header = el('div', 'category-header');
+                header.append(el('h2', 'category-title', name), el('span', 'category-count', `${list.length} ${list.length === 1 ? 'TITLE' : 'TITLES'}`));
+                const grid = el('div', 'anime-grid');
+                grid.append(...list.map(animeCard));
+                section.append(header, grid);
+                return section;
+            }));
+        }
+
+        renderFilterBar();
+        renderAnime();
+    </script>
+</body>
+</html>
