@@ -30,7 +30,7 @@ class Game {
  * @property {number} [dealPosition]
  * @property {string} [keyOf] Whose card key is requested; defaults to the receiver.
  * @property {number} [key]
- * @property {number} [share]
+ * @property {string} [share]
  * @property {string} [peerId]
  */
 
@@ -128,9 +128,9 @@ class Poker extends Game {
         this.departed = new Set();
         /** @type {Map<string, Set<string>>} Suspected player → players who lost them. */
         this.leaveVotes = new Map();
-        /** @type {Map<string, Record<number, number>>} Key owner → position → my share of their key. */
+        /** @type {Map<string, Record<number, string>>} Key owner → position → my share of their key. */
         this.keyShares = new Map();
-        /** @type {Map<number, number[]>} My hole-card position → every player's key, in seat order. */
+        /** @type {Map<number, string[]>} My hole-card position → every player's key, in seat order. */
         this.heldKeys = new Map();
         /** @type {Map<string, number>} "player:position" → key rebuilt for a departed player. */
         this.recoveredKeys = new Map();
@@ -557,7 +557,7 @@ class Poker extends Game {
         if (mine !== undefined) shares.push(share(this.me, mine));
         responses.forEach((response, index) => {
             const value = response.status === "fulfilled" ? response.value.share : undefined;
-            if (Number.isInteger(value) && value >= 0 && BigInt(value) < P2PEngine.keySharing.PRIME) {
+            if (P2PEngine.keySharing.isShare(value)) {
                 shares.push(share(holders[index], value));
             }
         });
@@ -924,7 +924,7 @@ class Poker extends Game {
 
     /**
      * Store the shares another player handed out for their community-card keys.
-     * @param {PokerMessage & {shares: Record<string, number>}} message
+     * @param {PokerMessage & {shares: Record<string, string>}} message
      * @param {string} from
      */
     handleKeyShares(message, from) {
@@ -934,7 +934,7 @@ class Poker extends Game {
             !this.order.includes(from) || this.keyShares.has(from) ||
             entries.length !== positions.length ||
             entries.some(([position, y]) => !positions.includes(position) ||
-                !Number.isInteger(y) || y < 0 || BigInt(y) >= P2PEngine.keySharing.PRIME)) {
+                !P2PEngine.keySharing.isShare(y))) {
             throw new Error("Invalid key shares.");
         }
         this.keyShares.set(from, Object.fromEntries(entries.map(([position, y]) => [Number(position), y])));

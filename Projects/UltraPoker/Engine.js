@@ -2,7 +2,7 @@
  * @typedef {Object} DeckProtocolMessage
  * @property {string[]} [order] Participant order announced by the leader.
  * @property {string} [deckId] Identifies one hand's deck so stale messages are rejected.
- * @property {number[]} [deck] Encrypted card values being passed through the ceremony.
+ * @property {string[]} [deck] Encrypted card values being passed through the ceremony.
  * @property {number} [step] Index of the ceremony step the receiver must perform.
  */
 
@@ -15,41 +15,90 @@
  */
 
 /**
- * The cipher used for every deck layer. The protocol only needs it to be
- * commutative: layers may be added and removed in any order.
+ * The cipher used for every deck layer: multiplication on the ristretto255
+ * elliptic curve (lib/ristretto255.js).
  *
- * XOR is a proof-of-concept placeholder. It is linear, so one known
- * plaintext/ciphertext pair reveals the key of a whole-deck layer. Replace it
- * with a non-linear commutative cipher (for example SRA: m^e mod P) without
- * changing the protocol.
+ * Every card is a fixed, public point on the curve. Encrypting multiplies it
+ * by a secret number and decrypting multiplies by the inverse, so layers can
+ * be added and removed in any order: a(bP) = b(aP). Unlike XOR, knowing both
+ * a card and its encrypted value does not reveal the key.
+ *
+ * Points and keys are 64-character hex strings, so they can be sent as they are.
  */
-const XorDeckCipher = {
-  /** @returns {number} A non-zero random 32-bit key. */
+const RistrettoDeckCipher = {
+  /** Number of points in the group. Keys are between 1 and ORDER - 1. */
+  ORDER: NobleRistretto.Point.Fn.ORDER,
+  /** @type {Map<number, string>} Card points that were already calculated. */
+  cardPoints: new Map(),
+
+  /** @param {bigint} number @returns {string} */
+  toHex(number) {
+    return number.toString(16).padStart(64, "0");
+  },
+  /** @param {string} hex @returns {bigint} */
+  toNumber(hex) {
+    return BigInt(`0x${hex}`);
+  },
+
+  /**
+   * The public point of a card. Nobody knows how two cards' points are related,
+   * which is why they come from a hash.
+   * @param {number} index
+   * @returns {string}
+   */
+  cardPoint(index) {
+    const { cardPoints } = RistrettoDeckCipher;
+    if (!cardPoints.has(index)) {
+      const message = new TextEncoder().encode(`card ${index}`);
+      cardPoints.set(index, NobleRistretto.hashToCurve(message, { DST: "UltraPoker-deck-v1" }).toHex());
+    }
+    return cardPoints.get(index);
+  },
+
+  /** @returns {string} A random key. */
   randomKey() {
     if (!globalThis.crypto || !globalThis.crypto.getRandomValues) {
       throw new Error("Secure random number generation is unavailable.");
     }
-    const key = new Uint32Array(1);
-    do {
-      globalThis.crypto.getRandomValues(key);
-    } while (key[0] === 0);
-    return key[0];
+    // 128 bits more than needed, so taking the remainder does not favour any key.
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(48));
+    const number = BigInt(`0x${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`);
+    const { ORDER, toHex } = RistrettoDeckCipher;
+    return toHex((number % (ORDER - 1n)) + 1n);
   },
-  /** @param {number} value @param {number} key @returns {number} */
+  /** @param {string} value @param {string} key @returns {string} */
   encrypt(value, key) {
-    return (value ^ key) >>> 0;
+    return NobleRistretto.Point.fromHex(value).multiply(RistrettoDeckCipher.toNumber(key)).toHex();
   },
-  /** @param {number} value @param {number} key @returns {number} */
-  decrypt(value, key) {
-    return (value ^ key) >>> 0;
+  /** Remove one or more keys at once. @param {string} value @param {...string} keys @returns {string} */
+  decrypt(value, ...keys) {
+    return RistrettoDeckCipher.encrypt(value, RistrettoDeckCipher.inverse(...keys));
   },
-  /** @param {unknown} value @returns {boolean} */
+  /** The key that undoes all of the given keys. @param {...string} keys @returns {string} */
+  inverse(...keys) {
+    const { Fn } = NobleRistretto.Point;
+    const { toHex, toNumber } = RistrettoDeckCipher;
+    return toHex(Fn.inv(keys.reduce((product, key) => Fn.mul(product, toNumber(key)), 1n)));
+  },
+  /** One key that does the work of two. @param {string} a @param {string} b @returns {string} */
+  combine(a, b) {
+    const { toHex, toNumber } = RistrettoDeckCipher;
+    return toHex(NobleRistretto.Point.Fn.mul(toNumber(a), toNumber(b)));
+  },
+  /** @param {unknown} value @returns {boolean} Whether this is a usable point on the curve. */
   isValue(value) {
-    return Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+    if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)) return false;
+    try {
+      return !NobleRistretto.Point.fromHex(value).is0();
+    } catch {
+      return false;
+    }
   },
   /** @param {unknown} key @returns {boolean} */
   isKey(key) {
-    return Number.isInteger(key) && key > 0 && key <= 0xffffffff;
+    if (typeof key !== "string" || !/^[0-9a-f]{64}$/.test(key)) return false;
+    const number = RistrettoDeckCipher.toNumber(key);
+    return number > 0n && number < RistrettoDeckCipher.ORDER;
   },
 };
 
@@ -61,15 +110,18 @@ const XorDeckCipher = {
  * (Reed–Solomon) QR codes use, so surplus shares can also outvote bad ones.
  */
 const KeySharing = {
-  /** Smallest prime above 2^32, so every 32-bit key is a field element. */
-  PRIME: 4294967311n,
+  /** The size of the cipher's group, which is prime, so every key is a field element. */
+  PRIME: RistrettoDeckCipher.ORDER,
 
-  /** @returns {bigint} A uniformly random field element. */
+  /** @returns {bigint} A random field element (never zero, which makes no practical difference). */
   randomElement() {
-    const words = new Uint32Array(3);
-    globalThis.crypto.getRandomValues(words);
-    const value = (BigInt(words[0]) << 64n) | (BigInt(words[1]) << 32n) | BigInt(words[2]);
-    return value % KeySharing.PRIME;
+    return RistrettoDeckCipher.toNumber(RistrettoDeckCipher.randomKey());
+  },
+
+  /** @param {unknown} value @returns {boolean} Whether a received share is a field element. */
+  isShare(value) {
+    return typeof value === "string" && /^[0-9a-f]{64}$/.test(value) &&
+      RistrettoDeckCipher.toNumber(value) < KeySharing.PRIME;
   },
 
   /** @param {bigint} value @returns {bigint} */
@@ -93,20 +145,20 @@ const KeySharing = {
 
   /**
    * Split a secret into one share per x-coordinate.
-   * @param {number} secret
+   * @param {string} secret
    * @param {number[]} xs Distinct, non-zero x-coordinates of the share holders.
    * @param {number} threshold How many shares rebuild the secret.
-   * @returns {number[]} The share for each x, in the same order.
+   * @returns {string[]} The share for each x, in the same order.
    */
   split(secret, xs, threshold) {
-    const coefficients = [BigInt(secret)];
+    const coefficients = [RistrettoDeckCipher.toNumber(secret)];
     for (let i = 1; i < threshold; i += 1) coefficients.push(KeySharing.randomElement());
     return xs.map((x) => {
       let y = 0n;
       for (let i = coefficients.length - 1; i >= 0; i -= 1) {
         y = KeySharing.mod(y * BigInt(x) + coefficients[i]);
       }
-      return Number(y);
+      return RistrettoDeckCipher.toHex(y);
     });
   },
 
@@ -136,12 +188,12 @@ const KeySharing = {
    * needed, every polynomial through `threshold` of them is tried and the one
    * most shares agree with wins, so up to (shares - threshold) / 2 wrong
    * shares are corrected rather than silently producing a wrong key.
-   * @param {{x: number, y: number}[]} shares
+   * @param {{x: number, y: string}[]} shares
    * @param {number} threshold
-   * @returns {number}
+   * @returns {string}
    */
   combine(shares, threshold) {
-    const points = shares.map(({ x, y }) => ({ x: BigInt(x), y: BigInt(y) }));
+    const points = shares.map(({ x, y }) => ({ x: BigInt(x), y: RistrettoDeckCipher.toNumber(y) }));
     if (new Set(shares.map(({ x }) => x)).size !== shares.length) {
       throw new Error("Key shares must come from distinct holders.");
     }
@@ -171,10 +223,11 @@ const KeySharing = {
     if (2 * best.agreeing <= points.length + threshold - 1) {
       throw new Error("Too many key shares disagree to rebuild the key.");
     }
-    if (best.secret > 0xffffffffn) {
+    const key = RistrettoDeckCipher.toHex(best.secret);
+    if (!RistrettoDeckCipher.isKey(key)) {
       throw new Error("Rebuilt key is out of range.");
     }
-    return Number(best.secret);
+    return key;
   },
 };
 
@@ -192,7 +245,10 @@ const KeySharing = {
  */
 class P2PEngine {
   /** The cipher used for shuffle and card keys. */
-  static cipher = XorDeckCipher;
+  static cipher = RistrettoDeckCipher;
+
+  /** How many cards to encrypt before letting the page breathe. */
+  static CHUNK_SIZE = 10;
 
   /** Threshold secret sharing used to back up card keys. */
   static keySharing = KeySharing;
@@ -201,11 +257,13 @@ class P2PEngine {
    * @param {{deck?: string[], random?: () => number}} [options]
    */
   constructor({ deck = P2PEngine.createStandardDeck(), random = P2PEngine.secureRandom } = {}) {
-    /** @type {string[]} Card labels; ceremony values are indexes into this list. */
+    /** @type {string[]} Card labels. */
     this.cardDefinitions = [...deck];
+    /** @type {string[]} The public point of every card, in the same order as the labels. */
+    this.cardPoints = deck.map((_, index) => P2PEngine.cipher.cardPoint(index));
     /** @type {() => number} Random source in [0, 1) used for shuffling. */
     this.random = random;
-    /** @type {number[]} The final deck, locked by every peer's card keys. */
+    /** @type {string[]} The final deck, locked by every peer's card keys. */
     this.EncryptedDeck = [];
     /** @type {string[]|null} Participant order; the leader is at index zero. */
     this.order = null;
@@ -215,15 +273,15 @@ class P2PEngine {
     this.deckId = null;
     /** @type {boolean} Whether the final encrypted deck is ready for dealing. */
     this.deckReady = false;
-    /** @type {number|null} This peer's phase-1 key for the current deck. */
+    /** @type {string|null} This peer's phase-1 key for the current deck. */
     this.shuffleKey = null;
-    /** @type {number[]} This peer's phase-2 keys, indexed by deal position. */
+    /** @type {string[]} This peer's phase-2 keys, indexed by deal position. */
     this.cardKeys = [];
     /** @type {Set<number>} Ceremony steps this peer has already performed. */
     this.processedSteps = new Set();
-    /** @type {((event: {stage: string, deck: number[]}) => void)|null} UI/test observer. */
+    /** @type {((event: {stage: string, deck: string[]}) => void)|null} UI/test observer. */
     this.onDeckStage = null;
-    /** @type {((event: {stage: string, deck: number[]}) => void)[]} Game-layer listeners. */
+    /** @type {((event: {stage: string, deck: string[]}) => void)[]} Game-layer listeners. */
     this.deckListeners = [];
     /** @type {EngineConnectionManager|null} */
     this.connectionManager = null;
@@ -314,7 +372,7 @@ class P2PEngine {
     }
 
     this.resetDeck(order, P2PEngine.createDeckId(), observers);
-    const deck = this.cardDefinitions.map((_, index) => index);
+    const deck = [...this.cardPoints];
     this.reportDeckStage("before-encryption", deck);
 
     // Everyone learns the order and deck ID before any deck arrives. An
@@ -417,7 +475,7 @@ class P2PEngine {
    * Check that a received deck has the right size and only valid values.
    * @param {unknown} deck
    * @param {boolean} requireDistinct Shuffle-phase decks must not repeat values.
-   * @returns {asserts deck is number[]}
+   * @returns {asserts deck is string[]}
    */
   validateDeck(deck, requireDistinct) {
     if (!Array.isArray(deck) || deck.length !== this.cardDefinitions.length ||
@@ -425,7 +483,7 @@ class P2PEngine {
       throw new TypeError("Received an invalid encrypted deck.");
     }
     // Every card carries the same shuffle keys, so a duplicate value means a
-    // duplicated card. Lock-phase values use per-card keys and may collide.
+    // duplicated card. Lock-phase values use per-card keys, so they say nothing.
     if (requireDistinct && new Set(deck).size !== deck.length) {
       throw new Error("Encrypted deck contains duplicate cards.");
     }
@@ -459,7 +517,7 @@ class P2PEngine {
   /**
    * Apply this peer's layer for one step and pass the deck on. After the last
    * lock step the deck is complete and is sent to every other participant.
-   * @param {number[]} deck
+   * @param {string[]} deck
    * @param {number} step
    * @returns {Promise<void>}
    */
@@ -467,7 +525,9 @@ class P2PEngine {
     this.processedSteps.add(step);
     const playerCount = this.order.length;
     const isShufflePhase = step < playerCount;
-    const result = isShufflePhase ? this.applyShuffleLayer(deck) : this.applyLockLayer(deck);
+    const { deckId } = this;
+    const result = await (isShufflePhase ? this.applyShuffleLayer(deck) : this.applyLockLayer(deck));
+    if (this.deckId !== deckId) return; // a new hand started in the meantime
     this.reportDeckStage(isShufflePhase ? "after-shuffle" : "after-lock", result);
 
     const nextStep = step + 1;
@@ -500,36 +560,62 @@ class P2PEngine {
 
   /**
    * Phase 1: shuffle the whole deck and encrypt every card with one shuffle key.
-   * @param {number[]} deck
-   * @returns {number[]}
+   * @param {string[]} deck
+   * @returns {Promise<string[]>}
    */
-  applyShuffleLayer(deck) {
+  async applyShuffleLayer(deck) {
     const { cipher } = P2PEngine;
     this.shuffleKey = cipher.randomKey();
-    return this.shuffleDeck(deck).map((value) => cipher.encrypt(value, this.shuffleKey));
+    const key = this.shuffleKey;
+    return this.encryptAll(this.shuffleDeck(deck), () => key);
   }
 
   /**
    * Phase 2: positions are final. Remove this peer's shuffle key and lock each
    * position with its own card key, remembered by deal position.
-   * @param {number[]} deck
-   * @returns {number[]}
+   * @param {string[]} deck
+   * @returns {Promise<string[]>}
    */
-  applyLockLayer(deck) {
+  async applyLockLayer(deck) {
     const { cipher } = P2PEngine;
     if (this.shuffleKey === null) {
       throw new Error("Cannot lock a deck this peer has not shuffled.");
     }
     this.cardKeys = deck.map(() => cipher.randomKey());
-    return deck.map((value, position) =>
-      cipher.encrypt(cipher.decrypt(value, this.shuffleKey), this.cardKeys[position])
-    );
+    // Removing one key and adding another is a single multiplication.
+    const unshuffle = cipher.inverse(this.shuffleKey);
+    const keys = this.cardKeys.map((key) => cipher.combine(unshuffle, key));
+    return this.encryptAll(deck, (position) => keys[position]);
+  }
+
+  /** Let the page breathe. Unlike setTimeout, this is not slowed down in background tabs. */
+  static pause() {
+    return new Promise((resolve) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => { port1.close(); resolve(); };
+      port2.postMessage(null);
+    });
+  }
+
+  /**
+   * Encrypt a deck in small chunks, so the page keeps responding.
+   * @param {string[]} deck
+   * @param {(position: number) => string} keyFor
+   * @returns {Promise<string[]>}
+   */
+  async encryptAll(deck, keyFor) {
+    const result = [];
+    for (const [position, value] of deck.entries()) {
+      if (position && position % P2PEngine.CHUNK_SIZE === 0) await P2PEngine.pause();
+      result.push(P2PEngine.cipher.encrypt(value, keyFor(position)));
+    }
+    return result;
   }
 
   /**
    * Notify an optional UI/test observer of a copy of a deck-stage snapshot.
    * @param {string} stage
-   * @param {number[]} deck
+   * @param {string[]} deck
    * @returns {void}
    */
   reportDeckStage(stage, deck) {
@@ -542,7 +628,7 @@ class P2PEngine {
   /**
    * Listen to deck stages ("new-deck", "after-shuffle", "after-lock",
    * "fully-encrypted") alongside the single UI observer.
-   * @param {(event: {stage: string, deck: number[]}) => void} listener
+   * @param {(event: {stage: string, deck: string[]}) => void} listener
    * @returns {void}
    */
   addDeckListener(listener) {
@@ -555,7 +641,7 @@ class P2PEngine {
    * peer leaves. Share x-coordinates are the holders' order index + 1.
    * @param {number[]} positions Deal positions whose keys are backed up.
    * @param {number} threshold
-   * @returns {Record<string, Record<number, number>>} holder ID → position → share.
+   * @returns {Record<string, Record<number, string>>} holder ID → position → share.
    */
   createKeyShares(positions, threshold) {
     const holders = this.order.filter((peerId) => peerId !== this.connectionManager.id);
@@ -573,7 +659,7 @@ class P2PEngine {
 
   /**
    * Save the completed shared deck.
-   * @param {number[]} deck
+   * @param {string[]} deck
    * @returns {void}
    */
   completeDeck(deck) {
@@ -604,7 +690,7 @@ class P2PEngine {
   /**
    * This peer's card key for one deal position. The caller decides who may receive it.
    * @param {number} dealPosition
-   * @returns {number}
+   * @returns {string}
    */
   getCardKey(dealPosition) {
     if (!this.deckReady || !Number.isInteger(dealPosition) ||
@@ -617,7 +703,7 @@ class P2PEngine {
   /**
    * Remove every peer's card key from one position of the final deck.
    * @param {number} dealPosition
-   * @param {number[]} keys One card key from each participant, in any order.
+   * @param {string[]} keys One card key from each participant, in any order.
    * @returns {number} The card's index into `cardDefinitions`.
    */
   revealCard(dealPosition, keys) {
@@ -630,13 +716,12 @@ class P2PEngine {
         keys.some((key) => !cipher.isKey(key))) {
       throw new TypeError("A valid card key is required from every participant.");
     }
-    const cardId = keys.reduce(
-      (value, key) => cipher.decrypt(value, key),
-      this.EncryptedDeck[dealPosition]
-    );
-    if (typeof this.cardDefinitions[cardId] !== "string") {
+    const cardId = this.cardPoints.indexOf(cipher.decrypt(this.EncryptedDeck[dealPosition], ...keys));
+    if (cardId === -1) {
       throw new Error("Card keys did not decrypt to a card in this deck.");
     }
     return cardId;
   }
 }
+
+if (typeof module !== "undefined") module.exports = { P2PEngine, KeySharing, RistrettoDeckCipher };
