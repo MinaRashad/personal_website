@@ -1,6 +1,15 @@
+/**
+ * Peer-to-peer connections shared by every multiplayer game on the site.
+ * New games should use Room (room.js), which is built on top of this.
+ * Needs PeerJS to be loaded first.
+ */
 class PeerConnectionManager {
   /** A peer silent this long (three missed heartbeats) is treated as gone. */
   static PEER_TIMEOUT_MS = 15000;
+  /** Message types used by this class, so games cannot use them as reliable types. */
+  static RESERVED_TYPES = new Set([
+    "message", "heartbeat", "reliable_ack", "nameChange", "game_message", "closeConnections", "request_peers", "peers"
+  ]);
 
   /**
    * 
@@ -30,7 +39,9 @@ class PeerConnectionManager {
     this.name = name;
     this.canConnect = true
     this.hasLeftGame = false;
-    // Handlers process the two deck-ceremony messages after they arrive.
+    /** Set to true to print every message to the console. */
+    this.debug = false;
+    // Handlers for messages sent with sendReliableMessage, by message type.
     this.reliableMessageHandlers = new Map();
     this.gameMessageHandlers = new Map();
     // Outgoing messages stay here until the intended peer acknowledges them.
@@ -41,6 +52,8 @@ class PeerConnectionManager {
     this.reliableMessageCounter = 0;
     // Called with a peer ID when its connection is lost (closed, errored or silent).
     this.peerDisconnectedListeners = [];
+    // Called with a PeerJS error, for example when a room ID does not exist.
+    this.peerErrorListeners = [];
 
 
     this.initialize(); // call the initialize method to set up event listeners
@@ -58,6 +71,10 @@ class PeerConnectionManager {
         return
       }
       this.registerPeerConnection(conn, "incoming");
+    });
+    this.peer.on('error', (error) => {
+      this.logMessage("ERROR", `${error.type || "error"}: ${error.message || error}`, "System");
+      for (const listener of this.peerErrorListeners) listener(error);
     });
     this.peer.on('disconnected', () => {
       this.logMessage("INFO", "Peer disconnected", "System");
@@ -84,6 +101,14 @@ class PeerConnectionManager {
    */
   onPeerDisconnected(listener) {
     this.peerDisconnectedListeners.push(listener);
+  }
+
+  /**
+   * Listen for PeerJS errors.
+   * @param {(error: {type?: string, message?: string}) => void} listener
+   */
+  onPeerError(listener) {
+    this.peerErrorListeners.push(listener);
   }
 
   /**
@@ -127,12 +152,11 @@ class PeerConnectionManager {
   connectToPeer(peer_id, { force = false } = {}) {
     if (!peer_id || peer_id === this.id) return;
     const preferredDirection = this.id < peer_id ? "outgoing" : "incoming";
-    const existing = this.peerConnections[peer_id];
-    if (existing && this.peerConnectionDirections[peer_id] === preferredDirection) return;
-    const initialRoomConnection = this.leader === null && this.peer_ids.length === 0 && !existing;
+    if (this.peerConnections[peer_id]) return; // one connection is enough, whoever opened it
+    const initialRoomConnection = this.leader === null && this.peer_ids.length === 0;
     if (!force && !initialRoomConnection && preferredDirection !== "outgoing") return;
 
-    const conn = this.peer.connect(peer_id);
+    const conn = this.peer.connect(peer_id, { reliable: true }); // keeps messages in order
     this.registerPeerConnection(conn, "outgoing");
 
     // Guests explicitly connect to the room owner's shared ID.
@@ -142,7 +166,7 @@ class PeerConnectionManager {
     }
   }
 
-  /** Keep exactly one deterministic, bidirectional PeerJS connection per peer. */
+  /** Keep exactly one PeerJS connection per peer, even if both sides connect at the same time. */
   registerPeerConnection(conn, direction) {
     const peer_id = conn.peer;
     const preferredDirection = this.id < peer_id ? "outgoing" : "incoming";
@@ -153,13 +177,13 @@ class PeerConnectionManager {
         conn.close();
         return;
       }
-      previous.close();
     }
-    if (previous && previous !== conn && !previous.open) previous.close();
 
     if (!this.peer_ids.includes(peer_id)) this.peer_ids.push(peer_id);
     this.peerConnections[peer_id] = conn;
     this.peerConnectionDirections[peer_id] = direction;
+    // Close the old connection only after replacing it, or it would count as the peer leaving.
+    if (previous && previous !== conn) previous.close();
     this.lastSeen[peer_id] = Date.now();
     this.logMessage("INFO", `Connected to peer ${peer_id}`, "System");
 
@@ -171,11 +195,6 @@ class PeerConnectionManager {
       if (this.peerConnections[peer_id] !== conn) return;
       if (direction === "incoming") this.relayPeers();
       this.sendName(peer_id, this.name);
-      // If an incoming connection arrived before the preferred initiator ran,
-      // establish the canonical outgoing connection once this peer is known.
-      if (direction !== preferredDirection && preferredDirection === "outgoing") {
-        this.connectToPeer(peer_id);
-      }
     });
     conn.on('close', () => this.dropPeer(peer_id, conn));
     conn.on('error', () => this.dropPeer(peer_id, conn));
@@ -204,8 +223,8 @@ class PeerConnectionManager {
   }
 
   registerReliableMessageHandler(type, handler) {
-    if (!["deck_order", "deck_forward", "deck_ready"].includes(type)) {
-      throw new TypeError(`Unsupported reliable message type: ${type}`);
+    if (typeof type !== "string" || !type || PeerConnectionManager.RESERVED_TYPES.has(type)) {
+      throw new TypeError(`Invalid reliable message type: ${type}`);
     }
     this.reliableMessageHandlers.set(type, handler);
   }
@@ -245,20 +264,19 @@ class PeerConnectionManager {
   }
 
   /**
-   * Send a deck-ceremony message and wait for the receiving peer to acknowledge it.
+   * Send a message and wait for the receiving peer to acknowledge it.
    * Retries use the same transfer ID so the receiver can recognize duplicates.
    * @param {string} peer_id
-   * @param {"deck_order"|"deck_forward"} type
+   * @param {string} type A type the receiver registered with registerReliableMessageHandler.
    * @param {Object} payload
    * @returns {Promise<void>}
    */
   sendReliableMessage(peer_id, type, payload) {
-    if (!["deck_order", "deck_forward", "deck_ready"].includes(type)) {
-      return Promise.reject(new TypeError(`Unsupported reliable message type: ${type}`));
+    if (typeof type !== "string" || !type || PeerConnectionManager.RESERVED_TYPES.has(type)) {
+      return Promise.reject(new TypeError(`Invalid reliable message type: ${type}`));
     }
 
-    const connection = this.peerConnections[peer_id];
-    if (!connection) {
+    if (!this.peerConnections[peer_id]) {
       return Promise.reject(new Error(`Not connected to peer ${peer_id}`));
     }
 
@@ -273,7 +291,9 @@ class PeerConnectionManager {
       const transmit = () => {
         try {
           pending.attempts += 1;
-          connection.send(message);
+          // Look the connection up every time: it may have been replaced since the last try.
+          const connection = this.peerConnections[peer_id];
+          if (connection?.open) connection.send(message);
           // A synchronous/in-memory receiver may already have acknowledged during send().
           if (!this.pendingReliableMessages.has(transferId)) return;
           pending.timer = setTimeout(() => {
@@ -314,7 +334,7 @@ class PeerConnectionManager {
     }
 
     try {
-      connection.send({ type: "deck_ack", transferId: message.transferId });
+      connection.send({ type: "reliable_ack", transferId: message.transferId });
     } catch (error) {
       this.logMessage("ERROR", `Could not acknowledge ${message.type}: ${error.message || error}`, "System");
     }
@@ -381,7 +401,7 @@ class PeerConnectionManager {
  * @returns {void}
  */
  receiveMessage(message) {
-    console.log(message);
+    if (this.debug) console.log(message);
 
     switch (message.type) {
       case "message":
@@ -389,12 +409,7 @@ class PeerConnectionManager {
         break;
       case "heartbeat":
         break;
-      case "deck_order":
-      case "deck_forward":
-      case "deck_ready":
-        this.receiveReliableMessage(message);
-        break;
-      case "deck_ack": {
+      case "reliable_ack": {
         // Only the peer we sent this transfer to may complete its pending send.
         const pending = this.pendingReliableMessages.get(message.transferId);
         if (pending && pending.peer_id === message.from) {
@@ -434,7 +449,6 @@ class PeerConnectionManager {
       case "peers":
         // A list of peers that host has
         if (Array.isArray(message.peers)) {
-          console.log(`Received peers list: ${message.peers.join(", ")}`);
           for (const peer_id of message.peers) {
             if (!this.peer_ids.includes(peer_id) && peer_id !== this.id) {
               this.connectToPeer(peer_id);
@@ -446,6 +460,10 @@ class PeerConnectionManager {
         }
         break;
       default:
+        if (this.reliableMessageHandlers.has(message.type)) {
+          this.receiveReliableMessage(message);
+          break;
+        }
         this.logMessage("ERROR", `Unknown message type: ${message.type}`, "System");
     }
     if (message.from) this.lastSeen[message.from] = Date.now();
@@ -454,3 +472,5 @@ class PeerConnectionManager {
 
  }
 }
+
+if (typeof module !== "undefined") module.exports = { PeerConnectionManager };
