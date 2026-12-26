@@ -126,6 +126,18 @@ h1, h2, h3 {
   color: var(--text-hi);
 }
 
+.content blockquote {
+  margin: 20px 0;
+  padding-left: 15px;
+  border-left: 3px solid var(--accent);
+}
+
+.content hr {
+  border: 0;
+  border-top: 1px solid var(--accent);
+  margin: 30px 0;
+}
+
 .post-links {
   display: flex;
   flex-wrap: wrap;

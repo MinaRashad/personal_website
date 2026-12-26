@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Write | Terminal Logs</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/lib/codemirror.css" integrity="sha384-bsaAhvdduZPAwUb7RRLRvDgtEtOsggrgjkr/EjPO1i/vdoi+DmdLaG79UOt6M5hD" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.css" integrity="sha384-zB1R0rpPzHqg7Kpt0Aljp8JPLqbXI3bhnPWROx27a9N0Ll6ZP/+DiW/UqRcLbRjq" crossorigin="anonymous">
+  <link rel="stylesheet" href="../blog.css">
+  <style>
+    body { padding: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    [hidden] { display: none !important; }
+    #bar { display: flex; gap: 20px; padding: 8px 16px; border-bottom: 1px solid var(--border); font-size: 13px; color: #9a9ab8; white-space: nowrap; }
+    #bar b { color: var(--text-hi); font-weight: normal; overflow: hidden; text-overflow: ellipsis; }
+    #keysHint { margin-left: auto; }
+    #writing { flex: 1; min-height: 0; }
+
+    .CodeMirror { height: 100%; background: transparent; color: var(--text); font: 17px/1.7 "Courier New", Courier, monospace; }
+    .CodeMirror-lines { max-width: 780px; margin: 0 auto; padding: 40px 0 45vh; }
+    .CodeMirror pre.CodeMirror-line, .CodeMirror pre.CodeMirror-line-like { padding: 0 20px; }
+    .CodeMirror-cursor { border-left: 2px solid var(--terminal-green); }
+    .CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: #34306a; }
+    .CodeMirror-line::selection, .CodeMirror-line > span::selection, .CodeMirror-line > span > span::selection { background: #34306a; }
+    .h1, .h2, .h3 { color: var(--text-hi); font-weight: bold; letter-spacing: 1px; }
+    .CodeMirror pre.h1 { font-size: 1.7em; } .CodeMirror pre.h2 { font-size: 1.35em; } .CodeMirror pre.h3 { font-size: 1.1em; }
+    .shown.h1, .shown.h2, .shown.h3 { text-transform: uppercase; }
+    .CodeMirror pre.h1.shown::before { content: "> "; color: var(--terminal-green); }
+    .CodeMirror pre.quote { border-left: 3px solid var(--accent); margin-left: 20px; padding-left: 14px; color: #c8c8e4; }
+    .CodeMirror pre.codeLine { background: rgba(20, 20, 45, 0.85); color: var(--text-hi); }
+    .CodeMirror pre.fence { color: #7a7a9a; }
+    .bold { font-weight: bold; color: var(--text-hi); }
+    .italic { font-style: italic; }
+    .code { background: #1b1b38; color: var(--text-hi); }
+    .link { color: var(--terminal-green); text-decoration: underline; }
+    .mark { color: var(--accent); }
+    .mathBlock { display: block; text-align: center; color: var(--text-hi); padding: 6px 0; white-space: normal; overflow-x: auto; }
+    .mathInline { color: var(--text-hi); white-space: normal; }
+    .noMath { color: #ff8a8a; }
+    .live { margin: 2px 20px 8px; padding: 8px 14px; border-left: 3px solid var(--terminal-green); background: #0d0d1d; color: var(--text-hi); overflow-x: auto; }
+    .live > span { margin-right: 28px; }
+    .picture { display: block; max-width: 100%; max-height: 420px; margin: 6px auto; }
+    .rule { display: inline-block; width: 100%; border-top: 1px solid var(--accent); vertical-align: middle; }
+
+    #preview { flex: 1; border: 0; width: 100%; background: var(--bg); }
+    dialog { background: #0f0f1e; color: var(--text); border: 1px solid var(--accent); padding: 24px; width: min(620px, 92vw); max-height: 86vh; overflow-y: auto; }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+    dialog h2 { margin: 0 0 14px; font-size: 18px; }
+    dialog p { margin: 0 0 14px; }
+    dialog label { display: block; font-size: 13px; margin-bottom: 12px; }
+    dialog input, dialog textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; font: inherit; font-size: 15px; background: #05050c; color: var(--text-hi); border: 1px solid #55557a; }
+    dialog button { font: inherit; font-size: 14px; background: #1b1b38; color: var(--text-hi); border: 1px solid var(--accent); padding: 8px 14px; cursor: pointer; }
+    dialog button:focus, dialog button:hover { background: var(--accent); color: #030308; outline: none; }
+    dialog input:focus, dialog textarea:focus { outline: 2px solid var(--accent); }
+    #draftList button { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+    dialog table { border-collapse: collapse; width: 100%; font-size: 14px; margin-bottom: 14px; }
+    dialog td { padding: 3px 12px 3px 0; vertical-align: top; }
+    dialog td:first-child { color: var(--text-hi); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="bar"><b id="name"></b><span id="count"></span><span id="state" role="status"></span><span id="keysHint">F1 help &nbsp; Ctrl+E preview &nbsp; Ctrl+S download</span></div>
+  <div id="writing"></div>
+  <iframe id="preview" title="Preview of the post" hidden></iframe>
+
+  <dialog id="help">
+    <h2>Keys</h2>
+    <table>
+      <tr><td>Ctrl+S</td><td>download the post</td></tr>
+      <tr><td>Ctrl+E</td><td>see the finished page, and back</td></tr>
+      <tr><td>Ctrl+O</td><td>your drafts, or open a file</td></tr>
+      <tr><td>Alt+N</td><td>new draft</td></tr>
+      <tr><td>Ctrl+B, Ctrl+I</td><td>bold, italic</td></tr>
+      <tr><td>Ctrl+K</td><td>link</td></tr>
+      <tr><td>Ctrl+M, Alt+M</td><td>math in the sentence, math on its own</td></tr>
+      <tr><td>Alt+C</td><td>code</td></tr>
+      <tr><td>Ctrl+Z, Ctrl+Y</td><td>undo, redo</td></tr>
+      <tr><td>Esc</td><td>close whatever is open</td></tr>
+    </table>
+    <h2>Writing</h2>
+    <table>
+      <tr><td># Title</td><td>the title, once, at the top</td></tr>
+      <tr><td>## Section</td><td>### for a smaller one</td></tr>
+      <tr><td>**bold** *italic*</td><td>`code` for code in a sentence</td></tr>
+      <tr><td>[text](address)</td><td>a link</td></tr>
+      <tr><td>![text](picture.png)</td><td>a picture, from the Blog/entries folder</td></tr>
+      <tr><td>- item</td><td>a list, or 1. for numbers</td></tr>
+      <tr><td>&gt; quote</td><td>--- for a line across the page</td></tr>
+      <tr><td>$x^2$</td><td>LaTeX in a sentence</td></tr>
+      <tr><td>$$ x^2 $$</td><td>LaTeX on its own, also over many lines</td></tr>
+      <tr><td>```</td><td>before and after a piece of code</td></tr>
+      <tr><td>\$ \* \`</td><td>the plain character</td></tr>
+    </table>
+    <button type="button" data-close>CLOSE</button>
+  </dialog>
+
+  <dialog id="drafts">
+    <h2>Drafts</h2>
+    <p>Up and down to choose, Enter to open, Delete to remove.</p>
+    <div id="draftList"></div>
+    <input id="file" type="file" accept=".md,.txt,text/plain,text/markdown" hidden>
+  </dialog>
+
+  <dialog id="publish">
+    <form id="publishForm">
+      <h2>Download the post</h2>
+      <label>File name<input id="fFile" required pattern="[A-Za-z0-9_\-]+\.html" title="Letters, numbers and dashes, ending in .html"></label>
+      <label>Devlog number (can be empty)<input id="fLog"></label>
+      <label>Date<input id="fDate" required></label>
+      <label>Status<input id="fStatus"></label>
+      <label>One sentence for the list of posts<input id="fText"></label>
+      <button type="submit">DOWNLOAD</button>
+      <button type="button" id="saveText">ONLY THE TEXT (.md)</button>
+    </form>
+    <div id="after" hidden>
+      <h2>Downloaded</h2>
+      <p>Move <b id="aFile"></b> to the <b>Blog/entries</b> folder. Then paste this into <b>Blog/index.html</b>, under "Add new posts here":</p>
+      <label>For the list of posts<textarea id="aItem" rows="6" readonly></textarea></label>
+      <button type="button" id="copyItem">COPY</button>
+      <button type="button" data-close>CLOSE</button>
+    </div>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/lib/codemirror.js" integrity="sha384-MXj9uwqM5IjRpa3ixv/M8o0m/8gSvaL+hHZpZHORSxspire26syVC5uex4NWUwTL" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.11.1/dist/katex.min.js" integrity="sha384-y23I5Q6l+B6vatafAwxRu/0oK/79VlbSz7Q9aiSZUvyWYIYsd+qj+o24G5ZU2zJz" crossorigin="anonymous"></script>
+  <script src="post.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>
