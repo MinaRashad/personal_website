@@ -60,7 +60,7 @@
     <a href="../index.html" class="back-to-map">&lt; BACK TO MAP</a>
     <main>
         <h1>Pixel Art</h1>
-        <!-- The recording is PixelArt/message.ogg. Without it, this box stays hidden. -->
+        <!-- The recording is PixelArt/message.mp3. Without it, this box stays hidden. -->
         <section class="message" id="message" hidden>
             <p>You found the signal. I left a message for you.</p>
             <audio id="message-audio" controls preload="metadata"></audio>
@@ -144,7 +144,7 @@
 
         const audio = document.getElementById('message-audio');
         audio.addEventListener('loadedmetadata', () => document.getElementById('message').hidden = false);
-        audio.src = 'message.ogg';
+        audio.src = 'message.mp3';
 
         const copy = document.getElementById('copy');
         copy.addEventListener('click', async () => {
