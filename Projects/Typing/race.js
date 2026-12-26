@@ -1,0 +1,87 @@
+/**
+ * The rules of one typing race: what was typed, where the fire is, and the score.
+ * It knows nothing about the page. Times are in milliseconds.
+ */
+class TypingRace {
+  /**
+   * @param {string} text
+   * @param {{fireWpm?: number, headStart?: number}} [options] fireWpm 0 means no fire
+   */
+  constructor(text, { fireWpm = 0, headStart = 3000 } = {}) {
+    this.text = text;
+    this.fireWpm = fireWpm;
+    this.headStart = headStart;
+    this.typed = "";
+    this.correct = 0;       // letters right from the start, without a mistake in between
+    this.keys = 0;
+    this.mistakes = 0;
+    this.startedAt = null;  // the clock starts with the first letter
+    this.endedAt = null;
+    this.result = null;     // "saved" or "burned"
+  }
+
+  /**
+   * The player's whole text so far, after each key.
+   * @returns {"right" | "wrong" | "erased" | "saved" | null} what happened
+   */
+  type(value, now) {
+    if (this.result || value === this.typed) return null;
+    // After a mistake you can go on for a few letters, but then you have to fix it.
+    value = value.slice(0, Math.min(this.text.length, TypingRace.matching(value, this.text) + TypingRace.MAX_WRONG));
+    if (value === this.typed) return null;
+    this.startedAt ??= now;
+
+    const kept = TypingRace.matching(this.typed, value);
+    let wrong = false;
+    for (let i = kept; i < value.length; i++) {
+      this.keys++;
+      if (value[i] !== this.text[i]) { this.mistakes++; wrong = true; }
+    }
+    const erased = value.length === kept;
+    this.typed = value;
+    this.correct = TypingRace.matching(value, this.text);
+    if (this.correct === this.text.length) { this.end("saved", now); return "saved"; }
+    return erased ? "erased" : wrong ? "wrong" : "right";
+  }
+
+  /** How many letters the fire has burned. */
+  fire(now) {
+    if (!this.fireWpm || this.startedAt === null) return 0;
+    const minutes = ((this.endedAt ?? now) - this.startedAt - this.headStart) / 60000;
+    return Math.min(this.text.length, Math.max(0, minutes * this.fireWpm * 5));
+  }
+
+  /** Call this often. @returns {boolean} true when the fire has just caught the player */
+  tick(now) {
+    if (this.result || this.fire(now) <= this.correct) return false;
+    this.end("burned", now);
+    return true;
+  }
+
+  end(result, now) {
+    this.result = result;
+    this.endedAt = now;
+  }
+
+  /** Words per minute, where a word is five letters. */
+  wpm(now) {
+    if (this.startedAt === null) return 0;
+    const minutes = Math.max((this.endedAt ?? now) - this.startedAt, 1000) / 60000;
+    return Math.round(this.correct / 5 / minutes);
+  }
+
+  /** Percent of the keys that were right. */
+  accuracy() {
+    return this.keys ? Math.floor(100 * (this.keys - this.mistakes) / this.keys) : 100;
+  }
+
+  /** How many letters are the same at the start of both texts. */
+  static matching(a, b) {
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return i;
+  }
+}
+TypingRace.MAX_WRONG = 8;
+
+if (typeof module !== "undefined") module.exports = TypingRace;

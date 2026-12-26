@@ -1,0 +1,73 @@
+// Run with: node --test Projects/Typing/race.test.js
+const test = require("node:test");
+const assert = require("node:assert");
+const Race = require("./race.js");
+
+/** Type a text one letter at a time. */
+function typeAll(race, text, start, msPerKey) {
+  let now = start, last;
+  for (let i = 1; i <= text.length; i++, now += msPerKey) last = race.type(text.slice(0, i), now);
+  return last;
+}
+
+test("typing everything saves the text", () => {
+  const race = new Race("a goat ran");
+  assert.equal(typeAll(race, "a goat ran", 1000, 100), "saved");
+  assert.equal(race.result, "saved");
+  assert.equal(race.accuracy(), 100);
+  assert.equal(race.type("a goat ran!", 5000), null);
+});
+
+test("speed counts five letters as a word", () => {
+  const race = new Race("x".repeat(51));
+  typeAll(race, "x".repeat(51), 0, 200); // 51 letters in 10 seconds
+  assert.equal(race.wpm(99999), 61);
+});
+
+test("mistakes must be fixed, and they lower the accuracy", () => {
+  const race = new Race("goat");
+  race.type("g", 0);
+  assert.equal(race.type("gi", 1), "wrong");
+  race.type("gia", 2);
+  race.type("giat", 3);
+  assert.equal(race.result, null);
+  assert.equal(race.correct, 1);
+  assert.equal(race.type("g", 4), "erased");
+  race.type("go", 5); race.type("goa", 6);
+  assert.equal(race.type("goat", 7), "saved");
+  assert.equal(race.accuracy(), 85); // 6 of 7 keys
+});
+
+test("you cannot run far ahead of a mistake", () => {
+  const race = new Race("abcdefghijklmnopqrstuvwxyz");
+  race.type("ab" + "?".repeat(20), 0);
+  assert.equal(race.typed.length, 2 + Race.MAX_WRONG);
+});
+
+test("the fire waits, then catches a slow player", () => {
+  const race = new Race("x".repeat(100), { fireWpm: 60, headStart: 3000 });
+  assert.equal(race.tick(60000), false, "it does not burn before the first letter");
+  race.type("xx", 60000);
+  assert.equal(race.fire(62999), 0);
+  assert.equal(race.fire(64000), 5); // 60 words per minute is 5 letters per second
+  assert.equal(race.tick(63300), false);
+  assert.equal(race.tick(63500), true);
+  assert.equal(race.result, "burned");
+  assert.equal(race.tick(64000), false);
+  assert.equal(race.type("xxx", 64000), null);
+});
+
+test("a player who is faster than the fire is safe", () => {
+  const text = "x".repeat(200), race = new Race(text, { fireWpm: 40 });
+  for (let i = 1, now = 0; i <= text.length; i++, now += 200) {
+    race.type(text.slice(0, i), now);
+    assert.equal(race.tick(now), false);
+  }
+  assert.equal(race.result, "saved");
+});
+
+test("without fire nothing burns", () => {
+  const race = new Race("abc");
+  race.type("a", 0);
+  assert.equal(race.tick(1e9), false);
+});

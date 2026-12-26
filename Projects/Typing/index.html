@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Burning Library - Mina Eskandar</title>
+  <meta name="description" content="A typing game. The library is on fire, type the texts to save them.">
+  <link rel="stylesheet" href="../../fonts.css">
+  <link rel="stylesheet" href="../../theme.css">
+  <style>
+    :root { --accent: #ff9a3d; }
+    body {
+      background: radial-gradient(circle at bottom, #2a0f08 0%, #07050c 60%, #000 100%) fixed;
+      font-family: Pixel, Courier, monospace;
+      width: auto; height: auto; min-height: 100vh;
+      padding: 16px 3vw 32px;
+    }
+    [hidden] { display: none !important; }
+    button, select { font: inherit; }
+    a { color: var(--accent); }
+    .btn {
+      background: #0f0f1e; color: var(--text-hi); border: 1px solid var(--accent);
+      padding: 10px 14px; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-block;
+    }
+    .btn:hover, .btn:focus-visible, .btn.main { background: var(--accent); color: #000; outline: none; }
+    .btn.main:hover, .btn.main:focus-visible { background: #fff; }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+    h1 { font-size: 24px; color: var(--text-hi); }
+    #sound { margin-left: auto; }
+    main { max-width: 860px; margin: 4vh auto 0; }
+
+    #menu, #result { background: #0f0f1e; border: 1px solid var(--border); padding: 24px; }
+    #menu { max-width: 460px; margin: 0 auto; }
+    h2 { color: var(--text-hi); font-size: 22px; margin-bottom: 8px; }
+    #menu p { line-height: 1.5; margin-bottom: 16px; }
+    #menu label { display: block; font-size: 13px; margin-bottom: 6px; }
+    #menu select { width: 100%; padding: 10px; background: #05050c; color: var(--text-hi); border: 1px solid var(--text-mid); margin-bottom: 14px; }
+    #menu .btn { width: 100%; margin-bottom: 10px; text-align: center; }
+
+    #stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 14px; font-size: 15px; }
+    #stats b { color: var(--text-hi); font-weight: normal; }
+    #page { position: relative; background: #0f0f1e; border: 1px solid var(--border); padding: 24px; cursor: text; }
+    #page.focused { border-color: var(--accent); }
+    /* A plain typewriter font: the pixel font makes some letters hard to tell apart */
+    #text { font: 22px/1.75 "Courier New", Courier, monospace; color: #9a9ac0; overflow-wrap: break-word; }
+    #text span.done { color: #fff; }
+    #text span.wrong { color: #fff; background: #c02f3d; }
+    #text span.next { box-shadow: inset 0 -3px 0 var(--accent); }
+    #text span.ash { color: #4d4351; }
+    #text span.fire { color: #fff3a0; background: #d9480f; }
+    #text span.ember { color: #ff9a3d; }
+    /* Still in the page, so phones open their keyboard */
+    #keys { position: absolute; left: 0; bottom: 0; width: 100%; height: 40px; opacity: 0; border: 0; font-size: 16px; pointer-events: none; }
+    #hint { margin: 14px 0; min-height: 1.5em; line-height: 1.5; color: var(--text); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    #result { margin-bottom: 16px; }
+    #result p { line-height: 1.6; margin-bottom: 10px; }
+    #result .score { color: var(--accent); font-size: 18px; }
+
+    .shelf { margin-top: 24px; }
+    .shelf h3 { color: var(--accent); font-size: 16px; font-weight: normal; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 10px; }
+    .book { background: #0f0f1e; border: 1px solid var(--border); margin-bottom: 6px; }
+    .book summary { padding: 10px 12px; cursor: pointer; color: var(--text-hi); }
+    .book summary:focus-visible { outline: 2px solid var(--accent); }
+    .book p { padding: 0 12px 12px; line-height: 1.6; }
+    .left { font-size: 14px; color: var(--text-mid); }
+    @media (max-width: 600px) { #page, #result { padding: 16px; } #text { font-size: 19px; } h1 { font-size: 18px; } header { gap: 10px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="btn" href="../../index.html">&lt; MAP</a>
+    <h1>The Burning Library</h1>
+    <button class="btn" id="sound" type="button"></button>
+  </header>
+
+  <main>
+    <section id="menu">
+      <h2>The library is on fire</h2>
+      <p>Type a text before the fire reaches you, and you save it. The clock starts with your first letter.</p>
+      <label for="category">What do you want to save?</label>
+      <select id="category"></select>
+      <label for="speed">How fast is the fire?</label>
+      <select id="speed">
+        <option value="0">No fire, just typing</option>
+        <option value="20">Candle (20 words per minute)</option>
+        <option value="35" selected>Campfire (35 words per minute)</option>
+        <option value="55">House fire (55 words per minute)</option>
+        <option value="80">Alexandria (80 words per minute)</option>
+      </select>
+      <button class="btn main" id="start" type="button">START</button>
+      <button class="btn" id="openShelves" type="button">TEXTS YOU SAVED</button>
+      <p id="menuStatus" role="status"></p>
+    </section>
+
+    <section id="game" hidden>
+      <div id="result" hidden>
+        <h2 id="resultTitle" tabindex="-1"></h2>
+        <p class="score" id="score"></p>
+        <p id="source"></p>
+        <div class="row">
+          <button class="btn main" id="next" type="button">NEXT TEXT</button>
+          <button class="btn" id="retry" type="button">TRY THIS AGAIN</button>
+          <button class="btn" id="toMenu" type="button">MENU</button>
+        </div>
+      </div>
+      <div id="stats"><span>Speed <b id="wpm">0</b></span><span>Accuracy <b id="accuracy">100%</b></span><span id="fireStat">Fire <b id="gap"></b></span></div>
+      <div id="page">
+        <div id="text"></div>
+        <input id="keys" type="text" aria-label="Type the text here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <p id="hint" role="status"></p>
+      <div class="row" id="gameButtons">
+        <button class="btn" id="skip" type="button">ANOTHER TEXT</button>
+        <button class="btn" id="stop" type="button">MENU</button>
+      </div>
+    </section>
+
+    <section id="shelves" hidden>
+      <div class="row"><button class="btn" id="closeShelves" type="button">&lt; BACK</button></div>
+      <h2 id="savedCount" style="margin-top: 20px"></h2>
+      <div id="shelfList"></div>
+    </section>
+  </main>
+
+  <script src="passages.js"></script>
+  <script src="race.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, cls = "", text = "") => {
+      const n = document.createElement(tag);
+      n.className = cls; n.textContent = text;
+      return n;
+    };
+    const store = {
+      get(key, other) { try { return JSON.parse(localStorage.getItem("typing." + key)) ?? other; } catch { return other; } },
+      set(key, value) { try { localStorage.setItem("typing." + key, JSON.stringify(value)); } catch { /* storage blocked */ } }
+    };
+
+    const passages = PASSAGES;
+    let passage = null;
+    let race = null;
+    let letters = [];              // one element for each letter
+    let saved = store.get("saved", {});  // passage id -> { wpm, accuracy }
+    let muted = store.get("muted", false);
+    let lastFire = -1;
+
+    /* ---------- Sound ---------- */
+
+    let audio = null;
+    /** Short notes, one after another. Each is [frequency, seconds]. */
+    function notes(list, { type = "square", volume = 0.05 } = {}) {
+      if (muted || !window.AudioContext) return;
+      audio ||= new AudioContext();
+      audio.resume();
+      let at = audio.currentTime + 0.005;
+      for (const [frequency, length] of list) {
+        const tone = audio.createOscillator(), gain = audio.createGain();
+        tone.type = type; tone.frequency.value = frequency;
+        gain.gain.setValueAtTime(volume, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+        tone.connect(gain).connect(audio.destination);
+        tone.start(at); tone.stop(at + length);
+        at += length * 0.7;
+      }
+    }
+    const sounds = {
+      right: () => notes([[520 + Math.random() * 60, 0.03]], { volume: 0.025 }),
+      wrong: () => notes([[150, 0.09]]),
+      saved: () => notes([[523, 0.12], [659, 0.12], [784, 0.12], [1047, 0.3]]),
+      burned: () => notes([[330, 0.18], [262, 0.18], [196, 0.4]], { type: "sawtooth" })
+    };
+    function showSound() {
+      $("sound").textContent = muted ? "SOUND: OFF" : "SOUND: ON";
+      $("sound").setAttribute("aria-pressed", String(!muted));
+    }
+    $("sound").addEventListener("click", () => {
+      muted = !muted;
+      store.set("muted", muted);
+      showSound();
+      sounds.right();
+      if (race && !race.result && !$("game").hidden) $("keys").focus();
+    });
+    showSound();
+
+    /* ---------- Playing ---------- */
+
+    function show(section) {
+      for (const id of ["menu", "game", "shelves"]) $(id).hidden = id !== section;
+    }
+
+    /** A random text from the chosen shelf. Texts you have not saved come first. */
+    function pick() {
+      const all = passages.filter((p) => $("category").value === "all" || p.category === $("category").value);
+      const others = all.filter((p) => p !== passage);
+      const fresh = others.filter((p) => !saved[p.id]);
+      const from = fresh.length ? fresh : others.length ? others : all;
+      return from[Math.floor(Math.random() * from.length)];
+    }
+
+    function start(p) {
+      passage = p;
+      race = new TypingRace(p.text, { fireWpm: Number($("speed").value) });
+      lastFire = -1;
+      letters = [];
+      const words = p.text.split(" ");
+      $("text").replaceChildren(...words.flatMap((word, i) => {
+        const node = el("span");
+        node.style.whiteSpace = "nowrap"; // lines only break between words
+        if (word.length > 20) node.style.whiteSpace = "normal";
+        for (const letter of word) { const s = el("span", "", letter); letters.push(s); node.append(s); }
+        if (i === words.length - 1) return [node];
+        const space = el("span", "", " ");
+        letters.push(space);
+        return [node, space];
+      }));
+      $("keys").value = "";
+      $("result").hidden = true;
+      $("gameButtons").hidden = false;
+      $("fireStat").hidden = !race.fireWpm;
+      show("game");
+      hint();
+      draw();
+      $("keys").focus();
+    }
+
+    function hint() {
+      if (race.result) $("hint").textContent = "";
+      else if (document.activeElement !== $("keys")) $("hint").textContent = "Click the text to keep typing.";
+      else if (race.startedAt === null) $("hint").textContent = race.fireWpm ? "Start typing. The fire gives you a head start of three seconds." : "Start typing.";
+      else $("hint").textContent = race.typed.length > race.correct ? "Go back with backspace and fix the red letter." : "";
+    }
+
+    function draw() {
+      const now = performance.now(), fire = Math.floor(race.fire(now)), n = race.typed.length;
+      letters.forEach((letter, i) => {
+        const cls = i < fire - 3 ? "ash" : i < fire - 1 ? "ember" : i < fire ? "fire" :
+          i < n ? (race.typed[i] === race.text[i] ? "done" : "wrong") : i === n && !race.result ? "next" : "";
+        if (letter.className !== cls) letter.className = cls;
+      });
+      $("wpm").textContent = race.wpm(now);
+      $("accuracy").textContent = race.accuracy() + "%";
+      const gap = race.correct - fire;
+      $("gap").textContent = race.startedAt === null ? "waiting for you" : `${gap} ${gap === 1 ? "letter" : "letters"} behind you`;
+      lastFire = fire;
+    }
+
+    $("keys").addEventListener("input", () => {
+      if (!race) return;
+      const now = performance.now();
+      if (race.tick(now)) return finish();
+      // Phones like to change plain quotes and dashes into fancy ones
+      const value = $("keys").value.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/\u00a0/g, " ");
+      const event = race.type(value, now);
+      if ($("keys").value !== race.typed) $("keys").value = race.typed;
+      if (event === "right" || event === "wrong") sounds[event]();
+      if (race.result) return finish();
+      draw();
+      hint();
+    });
+    // You can only write at the end, and only by typing
+    $("keys").addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) e.preventDefault();
+      if (e.key === "Escape") toMenu();
+    });
+    for (const type of ["paste", "drop"]) $("keys").addEventListener(type, (e) => e.preventDefault());
+    $("keys").addEventListener("focus", () => {
+      $("page").classList.add("focused");
+      $("keys").setSelectionRange($("keys").value.length, $("keys").value.length);
+      if (race) hint();
+    });
+    $("keys").addEventListener("blur", () => { $("page").classList.remove("focused"); if (race) hint(); });
+    $("page").addEventListener("click", () => { if (race && !race.result) $("keys").focus(); });
+
+    setInterval(() => {
+      if (!race || race.result || race.startedAt === null) return;
+      const now = performance.now();
+      if (race.tick(now)) return finish();
+      if (Math.floor(race.fire(now)) !== lastFire) draw();
+      else $("wpm").textContent = race.wpm(now);
+    }, 50);
+
+    function finish() {
+      draw();
+      const won = race.result === "saved", wpm = race.wpm(), accuracy = race.accuracy();
+      sounds[race.result]();
+      const before = saved[passage.id];
+      if (won && (!before || wpm > before.wpm)) {
+        saved[passage.id] = { wpm, accuracy };
+        store.set("saved", saved);
+      }
+      $("resultTitle").textContent = won ? "You saved it!" : "It burned.";
+      $("score").textContent = won
+        ? `${wpm} words per minute, ${accuracy}% accuracy.` + (before ? (wpm > before.wpm ? ` Your best was ${before.wpm}.` : ` Your best is ${before.wpm}.`) : "")
+        : `You saved ${Math.floor(100 * race.correct / race.text.length)}% of it at ${wpm} words per minute.`;
+      $("source").replaceChildren(...sourceLine(passage));
+      $("result").hidden = false;
+      $("gameButtons").hidden = true;
+      hint();
+      $("keys").blur();
+      // Wait a moment, so a key that was meant for the text does not press the button
+      setTimeout(() => { if (!$("result").hidden) $("next").focus(); }, 700);
+      $("result").scrollIntoView({ block: "nearest" });
+    }
+
+    function sourceLine(p) {
+      if (!p.link) return [`This was: ${p.source}.`];
+      const a = el("a", "", p.source);
+      a.href = p.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+      return ["This was: ", a];
+    }
+
+    function toMenu() {
+      race = null;
+      showProgress();
+      show("menu");
+      $("start").focus();
+    }
+
+    $("start").addEventListener("click", () => { store.set("choice", [$("category").value, $("speed").value]); start(pick()); });
+    $("next").addEventListener("click", () => start(pick()));
+    $("skip").addEventListener("click", () => start(pick()));
+    $("retry").addEventListener("click", () => start(passage));
+    $("toMenu").addEventListener("click", toMenu);
+    $("stop").addEventListener("click", toMenu);
+
+    /* ---------- Saved texts ---------- */
+
+    const categories = () => [...new Set(passages.map((p) => p.category))];
+    const countSaved = (list) => list.filter((p) => saved[p.id]).length;
+
+    function showProgress() {
+      $("menuStatus").textContent = `You saved ${countSaved(passages)} of ${passages.length} texts.`;
+    }
+
+    function showShelves() {
+      $("savedCount").textContent = `You saved ${countSaved(passages)} of ${passages.length} texts`;
+      $("shelfList").replaceChildren(...categories().map((name) => {
+        const all = passages.filter((p) => p.category === name), mine = all.filter((p) => saved[p.id]);
+        const shelf = el("section", "shelf");
+        shelf.append(el("h3", "", `${name} (${mine.length} of ${all.length})`));
+        for (const p of mine) {
+          const book = el("details", "book"), source = el("p");
+          source.append(...sourceLine(p));
+          book.append(el("summary", "", `${p.source}, ${saved[p.id].wpm} words per minute`), el("p", "", p.text), source);
+          shelf.append(book);
+        }
+        if (mine.length < all.length) shelf.append(el("p", "left", `${all.length - mine.length} still in the fire.`));
+        return shelf;
+      }));
+      show("shelves");
+      $("closeShelves").focus();
+    }
+    $("openShelves").addEventListener("click", showShelves);
+    $("closeShelves").addEventListener("click", toMenu);
+
+    /* ---------- Opening the page ---------- */
+
+    $("category").append(new Option(`Everything (${passages.length})`, "all"),
+      ...categories().map((name) => new Option(`${name} (${passages.filter((p) => p.category === name).length})`, name)));
+    const [category, speed] = store.get("choice", ["all", "35"]);
+    if (category === "all" || categories().includes(category)) $("category").value = category;
+    if ([...$("speed").options].some((o) => o.value === speed)) $("speed").value = speed;
+    showProgress();
+  </script>
+</body>
+</html>

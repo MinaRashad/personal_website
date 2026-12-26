@@ -164,7 +164,19 @@ const MAZE = {
       theme: '#9badff', hum: 174.6,
       exits: {
         north: { to: 'Cards of Fate', note: 'Cards of Fate' },
-        west: { to: 'ultra_poker_node', note: 'Ultra Poker' }
+        west: { to: 'ultra_poker_node', note: 'Ultra Poker' },
+        south: { to: 'typing_node', note: 'Burning Library' }
+      }
+    },
+    'typing_node': {
+      type: 'room',
+      name: 'The Burning Library',
+      desc: 'A typing game. The library is on fire, and you save a text by typing it before the fire reaches you.',
+      image: 'icons/keyboard.png',
+      href: 'Projects/Typing/index.html',
+      theme: '#ff9a3d', hum: 155.6,
+      exits: {
+        north: { to: 'chess_node', note: 'Chess' }
       }
     },
     'blog_node': {
