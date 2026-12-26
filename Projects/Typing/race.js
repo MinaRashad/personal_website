@@ -5,10 +5,14 @@
 class TypingRace {
   /**
    * @param {string} text
-   * @param {{fireWpm?: number, headStart?: number}} [options] fireWpm 0 means no fire
+   * @param {{fireWpm?: number, headStart?: number, faster?: number, endless?: boolean}} [options]
+   *   fireWpm 0 means no fire, unless it gets faster. faster: words per minute that the fire gains every second.
+   *   endless: more text will be added, so reaching the end is not the end.
    */
-  constructor(text, { fireWpm = 0, headStart = 3000 } = {}) {
+  constructor(text, { fireWpm = 0, headStart = 3000, faster = 0, endless = false } = {}) {
     this.text = text;
+    this.faster = faster;
+    this.endless = endless;
     this.fireWpm = fireWpm;
     this.headStart = headStart;
     this.typed = "";
@@ -19,6 +23,9 @@ class TypingRace {
     this.endedAt = null;
     this.result = null;     // "saved" or "burned"
   }
+
+  /** Start the clock now, instead of with the first letter. */
+  begin(now) { this.startedAt ??= now; }
 
   /**
    * The player's whole text so far, after each key.
@@ -40,15 +47,26 @@ class TypingRace {
     const erased = value.length === kept;
     this.typed = value;
     this.correct = TypingRace.matching(value, this.text);
-    if (this.correct === this.text.length) { this.end("saved", now); return "saved"; }
+    if (!this.endless && this.correct === this.text.length) { this.end("saved", now); return "saved"; }
     return erased ? "erased" : wrong ? "wrong" : "right";
   }
 
   /** How many letters the fire has burned. */
   fire(now) {
-    if (!this.fireWpm || this.startedAt === null) return 0;
-    const minutes = ((this.endedAt ?? now) - this.startedAt - this.headStart) / 60000;
-    return Math.min(this.text.length, Math.max(0, minutes * this.fireWpm * 5));
+    if (this.startedAt === null) return 0;
+    return Math.min(this.text.length, TypingRace.fireAt((this.endedAt ?? now) - this.startedAt, this));
+  }
+
+  /** How many letters a fire has burned, `ms` after the start. */
+  static fireAt(ms, { fireWpm, faster = 0, headStart = 3000 }) {
+    const seconds = Math.max(0, ms - headStart) / 1000;
+    return (fireWpm * seconds + faster * seconds * seconds / 2) * 5 / 60;
+  }
+
+  /** How fast the fire is now, in words per minute. */
+  fireSpeed(now) {
+    if (this.startedAt === null) return this.fireWpm;
+    return this.fireWpm + this.faster * Math.max(0, (this.endedAt ?? now) - this.startedAt - this.headStart) / 1000;
   }
 
   /** Call this often. @returns {boolean} true when the fire has just caught the player */

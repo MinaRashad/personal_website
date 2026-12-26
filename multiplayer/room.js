@@ -186,26 +186,38 @@ class Room {
   /**
    * A random generator that is the same for everyone and that nobody could choose.
    * Everyone must call it at the same point in the game.
+   * The last player to reveal knows the result first. With a timeout they cannot keep it for longer than that,
+   * but then it can fail for one player and work for another, so the game has to compare (see Projects/Typing/match.js).
+   * @param {{timeout?: number, stopped?: () => boolean}} [options] timeout: milliseconds to wait after revealing.
+   *   stopped: return true to give up.
    * @returns {Promise<() => number>} Works like Math.random().
    */
-  async fairRandom() {
+  async fairRandom({ timeout = 0, stopped = () => false } = {}) {
+    const wait = (condition, limit, message) => this.until(() => {
+      if (stopped()) throw new Error("The random number was canceled.");
+      return condition();
+    }, limit, message);
     const label = `random:${++this.randomCount}`;
     const ids = this.players.map((p) => p.id);
     await this.commit(label, Room.randomHex(32));
-    for (const id of ids) await this.committed(id, label);
+    for (const id of ids) await wait(() => this.commitments.has(`${id}|${label}`) || this.failIfLeft(id));
 
     // Compare what everyone received, so nobody can send different hashes to different players.
     const digest = await Room.sha256(ids.map((id) => this.commitments.get(`${id}|${label}`)).join("|"));
     this.postAll("digest", { label, digest });
     for (const id of ids) {
       if (id === this.id) continue;
-      await this.until(() => this.digests.has(`${id}|${label}`) || this.failIfLeft(id));
+      await wait(() => this.digests.has(`${id}|${label}`) || this.failIfLeft(id));
       if (this.digests.get(`${id}|${label}`) !== digest) throw new Error("The players do not agree on the random number.");
     }
 
     this.reveal(label);
-    const parts = [];
-    for (const id of ids) parts.push(await this.revealed(id, label));
+    const deadline = Date.now() + timeout, parts = [];
+    for (const id of ids) {
+      await wait(() => this.reveals.has(`${id}|${label}`) || this.failIfLeft(id),
+        timeout && Math.max(1, deadline - Date.now()), `${this.player(id).name} did not answer in time.`);
+      parts.push(await this.revealed(id, label));
+    }
     return Room.generator(await Room.sha256(parts.join("|")));
   }
 

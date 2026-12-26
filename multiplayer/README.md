@@ -5,7 +5,7 @@ Shared code for the peer-to-peer games on this site. Players connect directly to
 - `connection.js`: connections between browsers. Ultra Poker uses this directly.
 - `room.js`: rooms, players, messages, secrets and fair random numbers. New games should use this.
 - `qrcode.js`: QR codes for invite links.
-- `room.test.js`: tests. Run `node --test multiplayer/room.test.js`.
+- `room.test.js`: tests, with a pretend network from `fake-network.js`. Run `node --test multiplayer/room.test.js`.
 
 ## Making a game
 
@@ -40,6 +40,8 @@ room.send("hint", "a cat", player.id);    // only one player gets it
 ```js
 const random = await room.fairRandom();   // everyone calls it at the same point
 const dice = Math.floor(random() * 6) + 1; // same result for everyone
+
+await room.fairRandom({ timeout: 3000 }); // fails if someone waits too long to reveal
 
 await room.commit("hand", ["rock"]);      // locked in, but hidden
 await room.committed(other.id, "hand");   // wait for the other player

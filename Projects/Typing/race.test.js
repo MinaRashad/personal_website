@@ -71,3 +71,20 @@ test("without fire nothing burns", () => {
   race.type("a", 0);
   assert.equal(race.tick(1e9), false);
 });
+
+test("the fire can get 1 word per minute faster every 2 seconds", () => {
+  const race = new Race("x".repeat(5000), { fireWpm: 40, faster: 0.5, headStart: 0, endless: true });
+  race.begin(0);
+  assert.equal(race.fireSpeed(2000), 41);
+  assert.equal(race.fireSpeed(60000), 70);
+  // On average 55 words per minute in the first minute
+  assert.ok(Math.abs(race.fire(60000) - 55 * 5) < 1e-6);
+});
+
+test("an endless text does not end", () => {
+  const race = new Race("ab", { endless: true });
+  assert.equal(race.type("ab", 0), "right");
+  assert.equal(race.result, null);
+  race.text += " cd";
+  assert.equal(race.type("ab c", 10), "right");
+});
