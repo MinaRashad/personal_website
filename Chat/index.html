@@ -1,335 +1,396 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Chat - Mina Eskandar</title>
-    <link rel="stylesheet" href="../fonts.css">
-    <link rel="stylesheet" href="../theme.css">
-    <script src="https://iframe.chat/scripts/main.min.js"></script>
-    <script>
-        chattable.initialize({
-            stylesheet: "chattable.css",
-        });
-    </script>
-    <style>
-        :root {
-            --chat-bg: rgba(15, 15, 30, 0.95);
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Chat - Mina Eskandar</title>
+  <link rel="icon" href="../icons/message.png">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="../theme.css">
+  <style>
+    :root { --accent: #4dd0ff; --paper: #e4eef6; --ink: #10253a; --line: #34345a; }
+    body {
+      background: #030308;
+      font-family: Pixel, Courier, monospace; color: #c3c9e6;
+      width: auto; height: 100vh; height: 100dvh; overflow: hidden;
+      display: flex; flex-direction: column; padding: 16px 3vw 20px;
+    }
+    [hidden] { display: none !important; }
 
-        body {
-            background: #000;
-            color: var(--text);
-            font-family: Pixel, Courier, monospace;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            margin: 0;
-            overflow: hidden;
-        }
+    #space { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+    /* Wider than the screen by one tile, so it can move one tile and start again without a jump */
+    #space div { position: absolute; inset: 0 -600px 0 0; background-size: 600px 600px; image-rendering: pixelated; animation: drift 240s linear infinite; }
+    #space div + div { animation-duration: 110s; }
+    #space img { position: absolute; right: -90px; bottom: -120px; width: 432px; height: 432px; image-rendering: pixelated; filter: brightness(0.7); }
+    @keyframes drift { to { transform: translateX(-600px); } }
+    @media (prefers-reduced-motion: reduce) { #space div { animation: none; } }
 
-        .back-to-map {
-            position: fixed;
-            top: 20px;
-            left: 20px;
-            z-index: 1000;
-            background: rgba(0, 0, 0, 0.7);
-            border: 1px solid var(--accent);
-            color: var(--accent);
-            padding: 10px 15px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            transition: all 0.3s ease;
-            box-shadow: 4px 4px 0px rgba(122, 106, 238, 0.2);
-        }
+    #welcome { margin: auto; width: min(420px, calc(100vw - 28px)); background: #0b0b18; color: #c3c9e6; border: 1px solid var(--accent); padding: 24px; }
+    #welcome::backdrop { background: rgba(3, 3, 8, 0.85); }
+    #welcome h2 { display: block; font-size: 22px; }
+    #welcome p, #welcome label { display: block; font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+    #welcome label { margin-bottom: 6px; }
+    #welcome input { width: 100%; padding: 12px; font: inherit; font-size: 16px; background: #030308; color: #fff; border: 1px solid #6a6aa0; }
+    #welcome input:focus { outline: none; border-color: var(--accent); }
+    #name-error { color: #ff9a9a; min-height: 1.5em; margin: 6px 0 8px !important; }
+    #welcome div { display: flex; gap: 10px; }
+    .btn.main { background: var(--accent); color: #000; }
+    .btn.main:hover, .btn.main:focus-visible { background: #fff; }
+    button { font: inherit; }
+    .btn {
+      background: #0b0b18; color: #fff; border: 1px solid var(--accent); padding: 10px 14px; font-size: 14px;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn:hover, .btn:focus-visible { background: var(--accent); color: #000; outline: none; }
+    .btn img { width: 24px; height: 24px; image-rendering: pixelated; }
 
-        .back-to-map:hover {
-            background: var(--accent);
-            color: #000;
-            transform: translate(-2px, -2px);
-            box-shadow: 6px 6px 0px rgba(122, 106, 238, 0.4);
-        }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+    h1 { font-size: 24px; color: #fff; }
+    #online { margin-left: auto; font-size: 14px; }
 
-        #chat-container {
-            width: 90%;
-            max-width: 800px;
-            height: 80vh;
-            background: var(--chat-bg);
-            border: 2px solid var(--border-hi);
-            box-shadow: 12px 12px 0px rgba(122, 106, 238, 0.1);
-            display: flex;
-            flex-direction: column;
-            position: relative;
-        }
+    main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 32px; width: 100%; max-width: 1280px; margin: 0 auto; }
+    .thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    h2 { font-size: 18px; color: #fff; font-weight: normal; margin-bottom: 6px; }
+    .thread > p { font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+    .games { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    #play-status { color: var(--accent); overflow-wrap: anywhere; }
+    #play-status:empty { display: none; }
+    .messages { position: relative; flex: 1; min-height: 0; border-top: 1px solid var(--line); }
+    .messages iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; }
+    .messages.ready iframe { opacity: 1; }
+    .loading { padding-top: 16px; font-size: 14px; }
+    .messages.ready .loading { display: none; }
 
-        .chat-header {
-            padding: 15px;
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(122, 106, 238, 0.1);
-        }
+    /* A paper plane crosses the page when a message arrives */
+    #plane { position: fixed; left: 0; top: 0; width: 64px; height: 64px; image-rendering: pixelated; pointer-events: none; z-index: 10; opacity: 0; }
 
-        .chat-title {
-            font-family: arcade, cursive;
-            font-size: 1.2rem;
-            color: var(--text-hi);
-            letter-spacing: 2px;
-        }
+    #tabs { display: none; }
+    @media (max-width: 800px) {
+      body { padding: 12px 14px; }
+      header { margin-bottom: 12px; gap: 12px; }
+      h1 { font-size: 20px; }
+      #tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+      #tabs button { background: none; border: 0; border-bottom: 2px solid var(--line); color: #c3c9e6; padding: 12px 4px; font-size: 15px; cursor: pointer; }
+      #tabs button[aria-pressed="true"] { color: #fff; border-color: var(--accent); }
+      #tabs button:focus-visible { outline: 2px solid var(--accent); }
+      #tabs button.unread::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: #ffd166; }
+      /* Both threads stay loaded, so the hidden one can still show that it has something new */
+      main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+      .thread { grid-area: 1 / 1; }
+      .thread:not(.open) { visibility: hidden; }
+      h2 { display: none; }
+      .btn { padding: 10px; }
+      #space img { width: 270px; height: 270px; right: -70px; bottom: -60px; }
+    }
+  </style>
 
-        .chat-status {
-            font-size: 0.8rem;
-            color: #00ff00;
-            text-transform: uppercase;
-            animation: blink 1.5s infinite;
-        }
+  <!-- Styles for inside the chat frames. They are sent to the frames, which are on another site, so the font needs its full address. -->
+  <template id="frame-style">
+    @font-face { font-family: Pixel; src: url("https://me.minaeskandar.com/fonts/lower-pixel/LowresPixel-Regular.otf") format("opentype"); }
+    :root { --advanced-layout: true; }
+    html, body { scrollbar-color: #34345a #0b0b18; scrollbar-width: thin; }
+    body { font-family: Pixel, Courier, monospace; font-size: 15px; color: #c3c9e6; background: transparent; }
+    #main { display: flex; flex-direction: column; width: 100%; height: calc(100vh - 1px); }
+    #top_banner { display: none; }
+    #background { flex: 1; min-height: 0; height: auto !important; padding: 14px 34px 14px 0; scrollbar-color: #34345a transparent; }
+    #background:empty::before { content: "Nothing here yet."; }
+    .allMessages {
+      background: #e4eef6; color: #10253a; padding: 10px 14px 12px; margin: 0 0 10px; width: fit-content; max-width: 100%; min-width: 130px; box-sizing: border-box;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+    }
+    .allMessages.sent { background: #a9e4fb; }
+    .senderInfo { font-size: 13px; font-weight: normal; color: #2d5c7e; }
+    .msgBody { font-size: 16px; line-height: 1.45; max-width: 100%; }
+    .msgBody a { color: #0b4f86 !important; }
+    #textInput { flex: none; }
+    #input {
+      width: 100%; box-sizing: border-box; min-height: 48px; padding: 14px 48px 14px 14px; border-radius: 0; border: 1px solid #6a6aa0;
+      background: #0b0b18; color: #fff; font-family: inherit; font-size: 16px; line-height: 18px;
+    }
+    #input:focus { border-color: #4dd0ff; }
+    #input:empty::before { content: "Write a message, then press Enter"; color: #a3a9cc; }
+    #emojiTrayToggle { background-color: #fff; right: 12px; top: 12px; width: 24px; height: 24px; border: 0; }
+    #emojiTray { background: #0b0b18; border: 1px solid #6a6aa0; color: #fff; box-sizing: border-box; width: 100%; }
+    #settings { background-color: #4dd0ff; border-radius: 50%; width: 20px; height: 20px; right: 4px; top: 14px; }
+    #replyBanner { background: #4dd0ff; color: #000; left: 0; border-radius: 0; padding: 6px 10px; }
+    #loader { border-right-color: #4dd0ff; }
 
-        @keyframes blink {
-            50% { opacity: 0.3; }
-        }
-
-        .chat-placeholder {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            color: var(--text-mid);
-        }
-
-        .chat-footer {
-            padding: 15px;
-            border-top: 1px solid var(--border);
-            text-align: center;
-            font-size: 0.7rem;
-            color: var(--text-dim);
-        }
-
-        .play {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 15px;
-            border-bottom: 1px solid var(--border);
-            font-size: 0.8rem;
-        }
-
-        .play button {
-            font: inherit;
-            background: transparent;
-            border: 1px solid var(--accent);
-            color: var(--accent);
-            padding: 8px 12px;
-            cursor: pointer;
-        }
-
-        .play button:hover, .play button:focus-visible {
-            background: var(--accent);
-            color: #000;
-        }
-
-        #play-status {
-            flex-basis: 100%;
-            color: var(--text-mid);
-        }
-
-        #play-status:empty {
-            display: none;
-        }
-
-        #starfield {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100vw; height: 100vh;
-            background: radial-gradient(circle at center, #0a0a1a 0%, #000 100%);
-            z-index: -1;
-        }
-
-        .star {
-            position: absolute;
-            background: white;
-            border-radius: 0;
-        }
-        #chattable {
-            width: 100%;
-            height: 100%;
-            border: none;
-        }
-
-        /* Loading State Styles */
-        #chat-loader {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            z-index: 5;
-        }
-
-        .loading-icon {
-            width: 80px;
-            height: 80px;
-            margin-bottom: 20px;
-            animation: pulse 2s infinite ease-in-out;
-            opacity: 0.6;
-        }
-
-        .loading-text {
-            font-size: 0.8rem;
-            letter-spacing: 2px;
-            color: var(--accent);
-            margin-bottom: 15px;
-        }
-
-        .loading-bar {
-            width: 200px;
-            height: 4px;
-            background: rgba(122, 106, 238, 0.1);
-            border: 1px solid var(--border);
-            overflow: hidden;
-        }
-
-        .loading-progress {
-            width: 40%;
-            height: 100%;
-            background: var(--accent);
-            animation: progress 2s infinite linear;
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.6; }
-            50% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
-        }
-
-        /* Fix pulse for icons/placeholder.svg which isn't centered by default in the div */
-        #chat-loader .loading-icon {
-            transform: none;
-            animation: pulse-simple 2s infinite ease-in-out;
-        }
-
-        @keyframes pulse-simple {
-            0%, 100% { transform: scale(1); opacity: 0.6; }
-            50% { transform: scale(1.1); opacity: 1; }
-        }
-
-        @keyframes progress {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(250%); }
-        }
-    </style>
+    /* The settings window, and the page inside it (it gets these styles too) */
+    #settingsWindow { display: flex; flex-direction: column; height: 100vh; background: #0b0b18; backdrop-filter: none; }
+    #settingsWindow.hidden { visibility: hidden; }
+    #settingsWindow > iframe { flex: 1; min-height: 0; height: auto; backdrop-filter: none; }
+    #closeSettingsBtn { flex: none; height: 48px; background: #0b0b18; color: #fff; border-top: 1px solid #6a6aa0; font-family: inherit; font-weight: normal; font-size: 15px; cursor: pointer; }
+    #closeSettingsBtn:hover { background: #4dd0ff; color: #000; }
+    #loginBanner { background: #17172c; color: #fff !important; font-family: inherit; font-weight: normal; }
+    #settingsMenu { box-sizing: border-box; width: 100%; height: auto; padding: 20px; font-size: 15px; line-height: 1.5; }
+    #settingsMenu h2 { color: #fff; font-size: 20px; font-weight: normal; margin: 0 0 18px; }
+    #settingsMenu p { margin: 0 0 14px; }
+    #name { display: block; box-sizing: border-box; width: 100%; max-width: 360px; margin-top: 6px; padding: 12px; background: #030308; color: #fff; border: 1px solid #6a6aa0; font: inherit; font-size: 16px; }
+    #settingsMenu label { margin: 0; cursor: pointer; }
+    #settingsMenu input[type=checkbox] + label::after { content: "No"; color: #c3c9e6; font-weight: normal; border: 1px solid #6a6aa0; border-radius: 0; padding: 3px 10px; margin-left: 10px; }
+    #settingsMenu input[type=checkbox]:checked + label::after { content: "Yes"; color: #000; background: #4dd0ff; border-color: #4dd0ff; }
+    #buttons { justify-content: flex-start; }
+    #save { background: #4dd0ff; color: #000; border: 0; padding: 12px 18px; font: inherit; cursor: pointer; }
+    #save:hover { background: #fff; }
+    #confirmation { text-align: left; color: #8ff0b0; font-weight: normal; height: auto; }
+    #settingsMenu hr { border: 0; border-top: 1px solid #34345a; }
+    #footer { margin: 0; padding: 14px 0; text-align: left; font-size: 13px; color: #a3a9cc; }
+    #logoutBtn { color: #fff; }
+    #dltranscript a { color: #4dd0ff; }
+  </template>
+  <!-- Only for the game invites: no message box or settings, and links to my games look like buttons. Other links stay links. -->
+  <template id="games-style">
+    #textInput, #settings { display: none !important; }
+    .msgBody a[href^="https://me.minaeskandar.com/Projects/"] {
+      display: block; width: fit-content; margin-top: 8px; padding: 10px 16px; background: #10253a; color: #fff !important;
+      font-size: 0; text-decoration: none;
+    }
+    .msgBody a[href^="https://me.minaeskandar.com/Projects/"]:is(:hover, :focus-visible) { background: #0b4f86; }
+    .msgBody a[href^="https://me.minaeskandar.com/Projects/"]::after { content: "Join game"; font-size: 15px; }
+    .msgBody a[href^="https://me.minaeskandar.com/Projects/Chess/"]::after { content: "Join chess"; }
+    .msgBody a[href^="https://me.minaeskandar.com/Projects/Typing/"]::after { content: "Join typing race"; }
+    .msgBody a[href^="https://me.minaeskandar.com/Projects/UltraPoker/"]::after { content: "Join poker"; }
+  </template>
 </head>
 <body>
-    <div id="starfield"></div>
-    <a href="../index.html" class="back-to-map">&lt; RETURN TO MAP</a>
+  <div id="space" aria-hidden="true"><div></div><div></div><img src="../icons/planets/planet-1-a.gif" alt=""></div>
 
-    <div id="chat-container">
-        <div class="chat-header">
-            <div class="chat-title">COMM_LINK_v1.0</div>
-            <div class="chat-status" id="conn-status">● CONNECTING</div>
-        </div>
-        
-        <div class="play">
-            <span>Play with someone here:</span>
-            <button type="button" data-game="chess">CHESS</button>
-            <button type="button" data-game="typing">TYPING RACE</button>
-            <button type="button" data-game="poker">POKER</button>
-            <div id="play-status" role="status"></div>
-        </div>
+  <dialog id="welcome" aria-labelledby="welcome-title">
+    <form method="dialog">
+      <h2 id="welcome-title">What is your name?</h2>
+      <p>Everyone in the chat will see it. A nickname is fine, and it is also your name in the games.</p>
+      <label for="my-name">Name</label>
+      <input id="my-name" maxlength="20" autocomplete="nickname">
+      <p id="name-error" role="alert"></p>
+      <div>
+        <button class="btn main">Enter the chat</button>
+        <a class="btn" href="../index.html">Back to the map</a>
+      </div>
+    </form>
+  </dialog>
 
-        <div class="chat-placeholder">
-            <div id="chat-loader">
-                <img src="../icons/placeholder.svg" alt="Loading" class="loading-icon">
-                <div class="loading-text">SYNCING SIGNAL...</div>
-                <div class="loading-bar"><div class="loading-progress"></div></div>
-            </div>
-            <iframe src="https://iframe.chat/embed?chat=10147650" id="chattable" style="opacity: 0; transition: opacity 0.5s;"></iframe>
-        </div>
+  <header>
+    <a class="btn" href="../index.html">&lt; MAP</a>
+    <h1>Live Chat</h1>
+    <span id="online" role="status"></span>
+  </header>
 
-        <div class="chat-footer">
-            SECURE CHANNEL // ENCRYPTION: AES-256-GCM
-        </div>
-    </div>
+  <nav id="tabs" aria-label="Threads">
+    <button type="button" data-tab="chat" aria-pressed="true">Chat</button>
+    <button type="button" data-tab="games" aria-pressed="false">Game invites</button>
+  </nav>
 
-    <script>
-        function createStars() {
-            const starfield = document.getElementById('starfield');
-            for (let i = 0; i < 200; i++) {
-                const star = document.createElement('div');
-                star.className = 'star';
-                const size = Math.random() * 2 + 0.5;
-                star.style.width = `${size}px`;
-                star.style.height = `${size}px`;
-                star.style.left = `${Math.random() * 100}%`;
-                star.style.top = `${Math.random() * 100}%`;
-                star.style.opacity = 0.2 + Math.random() * 0.8;
-                starfield.appendChild(star);
-            }
-        }
-        createStars();
+  <main>
+    <section class="thread open" id="chat">
+      <h2>Chat</h2>
+      <p>Say hi, or tell me what is broken on the website.</p>
+      <div class="messages">
+        <p class="loading">Loading the messages...</p>
+        <iframe src="https://iframe.chat/embed/?chat=10147650" title="Chat"></iframe>
+      </div>
+    </section>
 
-        /* Play with someone: open a room in a new tab and post its link in the chat */
-        const games = {
-            chess: { page: '../Projects/Chess/index.html', message: 'Who wants to play chess with me?' },
-            typing: { page: '../Projects/Typing/index.html', message: 'Who wants to race me at typing?' },
-            poker: { page: '../Projects/UltraPoker/index.html', message: 'Who wants to play poker with me?' }
-        };
+    <section class="thread" id="games">
+      <h2>Game invites</h2>
+      <p>Pick a game. It opens in a new tab, and the invite stays here for an hour.</p>
+      <div class="games">
+        <button class="btn" type="button" data-game="chess"><img src="../icons/chess.png" alt="">Chess</button>
+        <button class="btn" type="button" data-game="typing"><img src="../icons/keyboard.png" alt="">Typing race</button>
+        <button class="btn" type="button" data-game="poker"><img src="../icons/cards.png" alt="">Poker</button>
+      </div>
+      <p id="play-status" role="status"></p>
+      <div class="messages">
+        <p class="loading">Loading the invites...</p>
+        <iframe src="https://iframe.chat/embed/?chat=GamesChat" title="Game invites"></iframe>
+      </div>
+    </section>
+  </main>
 
-        /** Players without a name in the games get the name they use in the chat. */
-        function shareName() {
-            const name = String(window.chattable?.user.name ?? '').trim().slice(0, 20);
-            if (!name) return;
-            try {
-                localStorage['chess.name'] ||= name;
-                localStorage['ultrapoker.name'] ||= name;
-                if (!JSON.parse(localStorage['typing.name'] ?? '""')) localStorage['typing.name'] = JSON.stringify(name);
-            } catch { /* storage blocked */ }
-        }
+  <img id="plane" src="../icons/message.png" alt="">
 
-        function invite({ page, message }) {
-            shareName();
-            const playStatus = document.getElementById('play-status');
-            // The code is chosen here, so the link is known before the game has loaded
-            const code = crypto.randomUUID();
-            const link = new URL(page, location.href), host = new URL(page, location.href);
-            link.searchParams.set('room', code);
-            host.searchParams.set('host', code);
-            if (!window.open(host.href, '_blank')) {
-                playStatus.textContent = 'Your browser blocked the new tab. Allow pop-ups for this page and try again.';
-                return;
-            }
-            if (window.chattable?.settings.initialized) {
-                chattable.sendMessage(`${message} ${link.href}`);
-                playStatus.textContent = 'Your game is open in a new tab, and the link is in the chat. Keep that tab open. Its title changes when someone joins.';
-            } else {
-                playStatus.textContent = 'Your game is open in a new tab, but the chat is not ready. Copy the link from the game and paste it here.';
-            }
-        }
-        for (const button of document.querySelectorAll('[data-game]')) {
-            button.addEventListener('click', () => invite(games[button.dataset.game]));
-        }
+  <script>
+    const $ = id => document.getElementById(id);
 
-        // Handle iframe loading
-        const iframe = document.getElementById('chattable');
-        const loader = document.getElementById('chat-loader');
-        const status = document.getElementById('conn-status');
+    /* ---- Stars: two tiles of pixels, the near one moves faster ---- */
+    for (const [i, layer] of document.querySelectorAll('#space div').entries()) {
+      const tile = document.createElement('canvas'), pen = tile.getContext('2d');
+      tile.width = tile.height = 600;
+      const colors = ['#ffffff', '#cbdbfc', '#cbdbfc', '#9badb7', '#eec39a', '#5fcde4'];
+      for (let n = 0; n < (i ? 26 : 130); n++) {
+        const size = i ? 3 : 1 + (n % 5 === 0);
+        pen.globalAlpha = i ? 0.9 : 0.25 + Math.random() * 0.6;
+        pen.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        const x = 4 + Math.floor(Math.random() * 590), y = 4 + Math.floor(Math.random() * 590);
+        pen.fillRect(x, y, size, size);
+        if (i && n % 6 === 0) { pen.globalAlpha = 0.45; pen.fillRect(x - 3, y, 9, 3); pen.fillRect(x, y - 3, 3, 9); }
+      }
+      layer.style.backgroundImage = `url(${tile.toDataURL()})`;
+    }
 
-        iframe.onload = function() {
-            loader.style.display = 'none';
-            iframe.style.opacity = '1';
-            status.textContent = '● ONLINE';
-            status.style.color = '#00ff00';
-            status.style.animation = 'none';
-        };
-    </script>
+    /* ---- The two threads ----
+       The script from iframe.chat can only handle one chat per page, so this page sends
+       the same messages to the frames itself. */
+    const CHAT_SITE = 'https://iframe.chat';
+    const style = $('frame-style').content.textContent;
+
+    /* Invites disappear after an hour. Scripts cannot reach into the frame, but styles can, so each
+       invite link has the time in it (in steps of 5 minutes) and only the recent steps are shown. */
+    const STEP = 5 * 60 * 1000;
+    const stepNow = () => Math.floor(Date.now() / STEP);
+    function recentOnly() {
+      const recent = [];
+      // One step ahead, for people whose clock is a bit fast
+      for (let step = stepNow() + 1; step >= stepNow() - 12; step--) recent.push(`a[href$="&t=${step}"]`);
+      const hasInvite = `:has(${recent.join(',')})`;
+      return `.allMessages:not(${hasInvite}), #loadMore { display: none !important; }
+        #background:not(${hasInvite})::before { content: "Nobody is waiting for a game right now."; }`;
+    }
+    const styles = {
+      chat: () => style,
+      games: () => style + $('games-style').content.textContent + recentOnly()
+    };
+    let chatName = '', myId = null;
+
+    const threads = ['chat', 'games'].map(id => {
+      const box = $(id).querySelector('.messages');
+      const thread = { id, box, frame: box.querySelector('iframe'), ready: false };
+      thread.post = data => thread.frame.contentWindow.postMessage(data, CHAT_SITE);
+      return thread;
+    });
+    const gamesThread = threads[1];
+
+    // A frame says when it has the styles. Until then it may not be listening yet.
+    const styling = setInterval(() => {
+      const waiting = threads.filter(thread => !thread.ready);
+      for (const thread of waiting) thread.post(styles[thread.id]());
+      if (!waiting.length) clearInterval(styling);
+    }, 500);
+    let shownStep = stepNow();
+    setInterval(() => {
+      if (!gamesThread.ready || shownStep === stepNow()) return;
+      shownStep = stepNow();
+      gamesThread.post(styles.games());
+    }, 20000);
+    setTimeout(() => {
+      for (const { ready, box } of threads) {
+        if (!ready) box.querySelector('.loading').textContent = 'This is taking long. The chat service may be down, or something in your browser is blocking it.';
+      }
+    }, 15000);
+
+    addEventListener('message', ({ origin, source, data }) => {
+      const thread = threads.find(({ frame }) => frame.contentWindow === source);
+      if (origin !== CHAT_SITE || !thread || !data) return;
+      if (data.type === 'confirmation' && data.value === 'css_is_rendered') {
+        thread.ready = true;
+        thread.box.classList.add('ready');
+        // The styles and the font change the height of the messages
+        for (const wait of [300, 1500]) setTimeout(() => thread.post({ type: 'scrollDown' }), wait);
+      }
+      if (data.type === 'init') {
+        myId = data.uid;
+        meet(thread, String(data.name ?? '').replace(/^&&|\$$/g, ''));
+      }
+      if (data.type === 'connection' && thread.id === 'chat') {
+        // The list sometimes leaves me out, so only the others are counted
+        const others = Object.keys(data.value ?? {}).filter(id => id !== myId).length;
+        $('online').textContent = others ? `${others} other ${others === 1 ? 'person' : 'people'} here` : 'Only you are here';
+      }
+      if (data.type === 'message') {
+        flyPlane();
+        if (!$(thread.id).classList.contains('open')) document.querySelector(`[data-tab="${thread.id}"]`).classList.add('unread');
+      }
+    });
+
+    /* ---- Names ----
+       The chat calls new people something like Anonymous#1234, so they choose a name first. */
+    const isAnonymous = name => !name || /^Anonymous#\d+$/.test(name);
+    const rename = (thread, name) => thread.post({ type: 'setName', value: name });
+    const named = new Set(); // threads that can take a name
+
+    function meet(thread, name) {
+      named.add(thread);
+      if (!isAnonymous(name)) chatName ||= name;
+      else if (chatName) rename(thread, chatName);
+      else if (!$('welcome').open) $('welcome').showModal();
+    }
+    $('welcome').addEventListener('cancel', event => event.preventDefault());
+    $('welcome').addEventListener('close', () => { if (!chatName) $('welcome').showModal(); });
+    $('welcome').querySelector('form').addEventListener('submit', event => {
+      // The chat does not accept some of these characters in names
+      const name = $('my-name').value.replace(/[.\\/<>&$%#]/g, '').trim();
+      if (!name || /^anonymous$/i.test(name)) {
+        event.preventDefault();
+        $('name-error').textContent = name ? 'Choose another name, so people can tell you apart.' : 'Write a name with letters or numbers.';
+        return;
+      }
+      chatName = name;
+      for (const thread of named) rename(thread, name);
+    });
+
+    function flyPlane() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const y = innerHeight * (0.3 + Math.random() * 0.4);
+      $('plane').animate([
+        { transform: `translate(-70px, ${y}px)`, opacity: 1 },
+        { transform: `translate(${innerWidth * 0.5}px, ${y - 90}px)`, opacity: 1 },
+        { transform: `translate(${innerWidth}px, ${y - 240}px)`, opacity: 1 }
+      ], { duration: 1800, easing: 'ease-in-out' });
+    }
+
+    /* ---- Tabs on small screens ---- */
+    function openThread(id) {
+      for (const thread of threads) $(thread.id).classList.toggle('open', thread.id === id);
+      for (const tab of document.querySelectorAll('[data-tab]')) {
+        tab.setAttribute('aria-pressed', tab.dataset.tab === id);
+        if (tab.dataset.tab === id) tab.classList.remove('unread');
+      }
+    }
+    for (const tab of document.querySelectorAll('[data-tab]')) tab.addEventListener('click', () => openThread(tab.dataset.tab));
+
+    /* ---- Play with someone: open a room in a new tab and post its link ---- */
+    const games = {
+      chess: { page: '../Projects/Chess/index.html', message: 'Who wants to play chess with me?' },
+      typing: { page: '../Projects/Typing/index.html', message: 'Who wants to race me at typing?' },
+      poker: { page: '../Projects/UltraPoker/index.html', message: 'Who wants to play poker with me?' }
+    };
+
+    /** Players without a name in the games get the name they use in the chat. */
+    function shareName() {
+      if (!chatName) return;
+      const name = chatName.slice(0, 20);
+      try {
+        for (const key of ['chess.name', 'ultrapoker.name']) if (isAnonymous(localStorage[key])) localStorage[key] = name;
+        if (isAnonymous(JSON.parse(localStorage['typing.name'] ?? '""'))) localStorage['typing.name'] = JSON.stringify(name);
+      } catch { /* storage blocked */ }
+    }
+
+    async function invite({ page, message }) {
+      shareName();
+      // The code is chosen here, so the link is known before the game has loaded
+      const code = crypto.randomUUID();
+      // The link always goes to the live site, also when I try this page on my own computer
+      const link = new URL(page, 'https://me.minaeskandar.com/Chat/'), host = new URL(page, location.href);
+      link.searchParams.set('room', code);
+      link.searchParams.set('t', stepNow());
+      host.searchParams.set('host', code);
+      // Copy first: the browser refuses once the new tab has the focus
+      let copied = true;
+      try { await navigator.clipboard.writeText(link.href); } catch { copied = false; }
+      if (!window.open(host.href, '_blank')) {
+        $('play-status').textContent = 'Your browser blocked the new tab. Allow pop-ups for this page and try again.';
+        return;
+      }
+      const keepOpen = 'Keep the game tab open. Its title changes when someone joins.';
+      if (gamesThread.ready) {
+        gamesThread.post({ type: 'sendMessage', text: `${message} ${link.href}`, perms: true });
+        $('play-status').textContent = `${keepOpen}${copied ? ' The link is also copied, so you can send it to a friend.' : ''}`;
+      } else {
+        $('play-status').textContent = `The invites did not load, so send this link yourself: ${link.href} ${keepOpen}`;
+      }
+    }
+    for (const button of document.querySelectorAll('[data-game]')) {
+      button.addEventListener('click', () => invite(games[button.dataset.game]));
+    }
+  </script>
 </body>
 </html>
