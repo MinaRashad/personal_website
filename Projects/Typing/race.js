@@ -93,6 +93,21 @@ class TypingRace {
     return this.keys ? Math.floor(100 * (this.keys - this.mistakes) / this.keys) : 100;
   }
 
+  /**
+   * The passages with only what the player wants to type.
+   * @param {{text: string, exact?: boolean}[]} passages
+   * @param {{capitals?: boolean, punctuation?: boolean}} [options]
+   */
+  static prepare(passages, { capitals = false, punctuation = false } = {}) {
+    return passages.filter((p) => !p.exact || (capitals && punctuation)).map((p) => {
+      let { text } = p;
+      // "don't" becomes "dont", but "nut-brown" becomes two words
+      if (!punctuation) text = text.replace(/'/g, "").replace(/[^a-zA-Z0-9]+/g, " ").trim();
+      if (!capitals) text = text.toLowerCase();
+      return { ...p, text };
+    });
+  }
+
   /** How many letters are the same at the start of both texts. */
   static matching(a, b) {
     let i = 0;

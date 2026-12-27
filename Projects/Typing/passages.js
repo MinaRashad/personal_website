@@ -1,4 +1,5 @@
 // The texts of the typing game. To add one, copy a line and change it. `link` is optional.
+// `exact`: the text makes no sense without its capital letters and punctuation, so it is skipped when those are off.
 const PASSAGES = [
   {"id": "badly-death-note", "category": "Told badly", "text": "A boy finds a notebook and decides he is now in charge of who lives. His father is a detective. This makes dinner awkward.", "source": "Death Note", "link": "https://anilist.co/anime/1535"},
   {"id": "badly-one-piece", "category": "Told badly", "text": "A boy eats the wrong fruit and can never swim again, so he picks the one job that is entirely on water. He hires a swordsman with no sense of direction. They have been looking for treasure since 1999.", "source": "One Piece", "link": "https://anilist.co/anime/21"},
@@ -155,8 +156,8 @@ const PASSAGES = [
   {"id": "us-molasses", "category": "US history", "text": "In 1919 a giant tank of molasses burst in Boston and a sticky wave rushed through the streets faster than a person can run. People said the area smelled sweet on hot days for years.", "source": "The Great Molasses Flood", "link": "https://en.wikipedia.org/wiki/Great_Molasses_Flood"},
   {"id": "cruel-peter", "category": "Cruel mode", "text": "Peter Piper picked a peck of pickled peppers. A peck of pickled peppers Peter Piper picked. If Peter Piper picked a peck of pickled peppers, where's the peck of pickled peppers Peter Piper picked?", "source": "Traditional tongue twister", "link": "https://en.wikipedia.org/wiki/Peter_Piper"},
   {"id": "cruel-left", "category": "Cruel mode", "text": "Brave bears ate sweet red beets as we stared. We were scared. A few bears were fat. A cat saw a bear, swerved, swatted a wet red beet at Steve. Steve was bereft.", "source": "Left hand only"},
-  {"id": "cruel-code", "category": "Cruel mode", "text": "const next = (a, b) => ({ x: a[0] + b[1] * 2, y: [...a, ...b].filter((n) => n % 3 !== 0) }); if (!next([1], [2, 3]).y[0]) { throw new Error('why?'); }", "source": "A small and unfriendly function"},
-  {"id": "cruel-wifi", "category": "Cruel mode", "text": "It's all one word: xK7!mQ2_vR9#tL4 and the Q is a capital. No, the other one. Try zero, not the letter O. There is no zero? Then it's the old password: Pa55w0rd_1998!", "source": "The Wi-Fi password at your aunt's house"},
+  {"id": "cruel-code", "category": "Cruel mode", "exact": true, "text": "const next = (a, b) => ({ x: a[0] + b[1] * 2, y: [...a, ...b].filter((n) => n % 3 !== 0) }); if (!next([1], [2, 3]).y[0]) { throw new Error('why?'); }", "source": "A small and unfriendly function"},
+  {"id": "cruel-wifi", "category": "Cruel mode", "exact": true, "text": "It's all one word: xK7!mQ2_vR9#tL4 and the Q is a capital. No, the other one. Try zero, not the letter O. There is no zero? Then it's the old password: Pa55w0rd_1998!", "source": "The Wi-Fi password at your aunt's house"},
   {"id": "cruel-minimum", "category": "Cruel mode", "text": "The minimum aluminium in a minimal museum is a millennium of immunity. Many mum mice in my minimum museum hum a mini hymn in unison, and nominally nobody minds.", "source": "A word made of small sticks"}
 ];
 

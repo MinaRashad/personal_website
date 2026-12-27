@@ -88,3 +88,12 @@ test("an endless text does not end", () => {
   race.text += " cd";
   assert.equal(race.type("ab c", 10), "right");
 });
+
+test("capital letters and punctuation are off unless the player wants them", () => {
+  const list = [{ id: "a", text: "\"Don't stop,\" said Ann; the nut-brown dog (aged 3) ran." }, { id: "b", text: "x[0] = Y;", exact: true }];
+  const texts = (options) => Race.prepare(list, options).map((p) => p.text);
+  assert.deepEqual(texts(), ["dont stop said ann the nut brown dog aged 3 ran"]);
+  assert.deepEqual(texts({ capitals: true }), ["Dont stop said Ann the nut brown dog aged 3 ran"]);
+  assert.deepEqual(texts({ punctuation: true }), ["\"don't stop,\" said ann; the nut-brown dog (aged 3) ran."]);
+  assert.deepEqual(texts({ capitals: true, punctuation: true }), list.map((p) => p.text));
+});

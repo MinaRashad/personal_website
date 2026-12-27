@@ -28,13 +28,16 @@ class Match {
   /**
    * @param {Room} room A room that has started
    * @param {{id: string, category: string, text: string}[]} passages
-   * @param {{category?: string, fireWpm?: number}} options The same for everyone
+   * @param {{category?: string, fireWpm?: number, capitals?: boolean, punctuation?: boolean}} options The same for everyone
    * @param {{onChange?: () => void, onCanceled?: (reason: string) => void, onCountdown?: () => void}} [events]
    */
-  constructor(room, passages, { category = "all", fireWpm = 0 } = {}, events = {}) {
+  constructor(room, passages, { category = "all", fireWpm = 0, capitals = false, punctuation = false } = {}, events = {}) {
     this.room = room;
-    this.passages = passages.filter((p) => category === "all" || p.category === category);
-    if (!this.passages.length) this.passages = passages;
+    this.capitals = capitals === true;
+    this.punctuation = punctuation === true;
+    const usable = TypingRace.prepare(passages, this);
+    this.passages = usable.filter((p) => category === "all" || p.category === category);
+    if (!this.passages.length) this.passages = usable;
     this.fireWpm = Number.isFinite(fireWpm) ? Math.min(300, Math.max(0, fireWpm)) : 0;
     this.events = events;
     this.number = 0;           // of the current race

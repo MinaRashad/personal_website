@@ -36,6 +36,11 @@
     #menu p, #lobby p { line-height: 1.5; margin-bottom: 16px; }
     #menu label, #lobby label { display: block; font-size: 13px; margin-bottom: 6px; }
     #menu select, #lobby select { width: 100%; padding: 10px; background: #05050c; color: var(--text-hi); border: 1px solid var(--text-mid); margin-bottom: 14px; }
+    #advanced { margin-bottom: 14px; }
+    #advanced summary { font-size: 13px; padding: 6px 0; cursor: pointer; }
+    #advanced summary:focus-visible { outline: 2px solid var(--accent); }
+    #advanced label { display: flex; align-items: center; gap: 10px; padding: 8px 0; margin: 0; font-size: 14px; color: var(--text-hi); cursor: pointer; }
+    #advanced input { width: 18px; height: 18px; accent-color: var(--accent); }
     #menu .btn, #lobby .btn { width: 100%; margin-bottom: 10px; text-align: center; }
 
     #stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 14px; font-size: 15px; }
@@ -126,6 +131,11 @@
         <option value="55">House fire (55 words per minute)</option>
         <option value="80">Alexandria (80 words per minute)</option>
       </select>
+      <details id="advanced">
+        <summary>Advanced settings</summary>
+        <label><input type="checkbox" id="capitals"> Capital letters</label>
+        <label><input type="checkbox" id="punctuation"> Punctuation, like commas and quotes</label>
+      </details>
       <button class="btn main" id="start" type="button">START</button>
       <button class="btn" id="openLobby" type="button">RACE YOUR FRIENDS</button>
       <button class="btn" id="openShelves" type="button">TEXTS YOU SAVED</button>
@@ -262,9 +272,17 @@
       document.querySelector("main").classList.toggle("racing", section === "game" && Boolean(match));
     }
 
+    /** What the player wants to type. The easy version is the default. */
+    const textOptions = () => ({ capitals: $("capitals").checked, punctuation: $("punctuation").checked });
+    const saveChoice = () => {
+      store.set("choice", [$("category").value, $("speed").value]);
+      store.set("textOptions", textOptions());
+    };
+
     /** A random text from the chosen shelf. Texts you have not saved come first. */
     function pick() {
-      const all = passages.filter((p) => $("category").value === "all" || p.category === $("category").value);
+      const { capitals, punctuation } = textOptions();
+      const all = passages.filter((p) => !p.exact || (capitals && punctuation)).filter((p) => $("category").value === "all" || p.category === $("category").value);
       const others = all.filter((p) => p !== passage);
       const fresh = others.filter((p) => !saved[p.id]);
       const from = fresh.length ? fresh : others.length ? others : all;
@@ -301,13 +319,15 @@
 
     function start(p, options = { fireWpm: Number($("speed").value) }) {
       passage = p;
-      race = new TypingRace(p.text, options);
+      // In a race the texts are already prepared, with the options of whoever made the room
+      const text = match ? p.text : TypingRace.prepare([p], textOptions())[0].text;
+      race = new TypingRace(text, options);
       lastFire = -1;
       lastEnd = 0;
       letters = [];
       $("text").replaceChildren();
       $("text").scrollTop = 0;
-      addLetters(p.text);
+      addLetters(text);
       $("keys").value = "";
       $("result").hidden = true;
       $("gameButtons").hidden = false;
@@ -355,7 +375,9 @@
       const now = performance.now();
       if (race.tick(now)) return finish();
       // Phones like to change plain quotes and dashes into fancy ones
-      const value = $("keys").value.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/\u00a0/g, " ");
+      let value = $("keys").value.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/\u00a0/g, " ");
+      // Without capital letters, caps lock and the automatic capitals of phones do not matter
+      if (!(match ?? textOptions()).capitals) value = value.toLowerCase();
       const event = race.type(value, now);
       if ($("keys").value !== race.typed) $("keys").value = race.typed;
       if (event === "right" || event === "wrong") sounds[event]();
@@ -450,7 +472,7 @@
       $("start").focus();
     }
 
-    $("start").addEventListener("click", () => { store.set("choice", [$("category").value, $("speed").value]); start(pick()); });
+    $("start").addEventListener("click", () => { saveChoice(); start(pick()); });
     $("next").addEventListener("click", () => { if (match) nextRace(); else start(pick()); });
     $("skip").addEventListener("click", () => start(pick()));
     $("retry").addEventListener("click", () => start(passage));
@@ -537,18 +559,19 @@
       $("players").replaceChildren(...players.map((p) => el("li", "", p.name + (p.isMe ? " (you)" : ""))));
       $("startRace").disabled = players.length < 2;
       if (room.isCreator && players.length > 1) PeerConnectionManager.callBack(`${players.at(-1).name} joined!`);
-      const choice = `${$("category").selectedOptions[0].text}, ${$("speed").selectedOptions[0].text.toLowerCase()}`;
+      const choice = `${$("category").selectedOptions[0].text}, ${$("speed").selectedOptions[0].text.toLowerCase()}`
+        + ($("capitals").checked ? ", capital letters" : "") + ($("punctuation").checked ? ", punctuation" : "");
       lobbyStatus(!room.isCreator ? "Waiting for your friend to start the race..." :
         players.length < 2 ? "Waiting for your friends..." : `You will race with: ${choice}. The fire gets faster and faster, and the last one standing wins.`);
     }
 
-    $("openLobby").addEventListener("click", () => { store.set("choice", [$("category").value, $("speed").value]); openLobby(); });
+    $("openLobby").addEventListener("click", () => { saveChoice(); openLobby(); });
     $("leaveLobby").addEventListener("click", toMenu);
     $("startRace").addEventListener("click", async () => {
       const r = room;
       $("startRace").disabled = true;
       lobbyStatus("Connecting everyone...");
-      try { await r.start({ category: $("category").value, fireWpm: Number($("speed").value) }); }
+      try { await r.start({ category: $("category").value, fireWpm: Number($("speed").value), ...textOptions() }); }
       catch (error) { if (room === r) { showPlayers(); lobbyStatus(error.message); } }
     });
     $("copy").addEventListener("click", async () => {
@@ -716,6 +739,9 @@
     const [category, speed] = store.get("choice", ["all", "35"]);
     if (category === "all" || categories().includes(category)) $("category").value = category;
     if ([...$("speed").options].some((o) => o.value === speed)) $("speed").value = speed;
+    const textChoice = store.get("textOptions", {});
+    for (const id of ["capitals", "punctuation"]) $(id).checked = textChoice[id] === true;
+    $("advanced").open = $("capitals").checked || $("punctuation").checked;
     showProgress();
     if (Room.codeFromUrl()) openLobby();
     else if (hostCode) { openLobby(); $("playerName").value ||= "Player"; $("nameForm").requestSubmit(); }

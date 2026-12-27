@@ -28,3 +28,9 @@ test("no passage is too short or too long", () => {
     assert.ok(words >= 10 && words <= 110, `${p.id} has ${words} words`);
   }
 });
+
+test("without capital letters and punctuation only letters, numbers and single spaces are left", () => {
+  const easy = require("./race.js").prepare(passages);
+  for (const p of easy) assert.match(p.text, /^[a-z0-9]+( [a-z0-9]+)*$/, p.id);
+  for (const { category } of passages) assert.ok(easy.some((p) => p.category === category), `${category} is empty`);
+});
