@@ -54,7 +54,8 @@
     .sq.selected { box-shadow: inset 0 0 0 100px rgba(106, 190, 48, 0.55); }
     .sq.canGo { cursor: pointer; }
     .sq.canGo::after { content: ""; position: absolute; width: 26%; height: 26%; background: rgba(10, 10, 26, 0.45); }
-    .sq.canGo.full::after { width: 100%; height: 100%; background: none; border: calc(var(--size) / 110) solid rgba(10, 10, 26, 0.55); }
+    .sq.canTake { box-shadow: inset 0 0 0 100px rgba(226, 40, 52, 0.75); }
+    .sq.canGo.canTake::after { content: none; }
     .sq:focus-visible { outline: 3px solid #fff; outline-offset: -3px; z-index: 1; }
     .piece {
       font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", "DejaVu Sans", sans-serif;
@@ -178,6 +179,9 @@
       const flipped = Boolean(room) && myColor === "b";
       const last = game.history.at(-1);
       const targets = selected === null ? [] : game.moves().filter((m) => m.from === selected).map((m) => m.to);
+      // En passant takes a pawn that is next to you, not on the square you go to
+      const passed = selected !== null && game.board[selected]?.toLowerCase() === "p"
+        ? targets.filter((s) => !game.board[s] && s % 8 !== selected % 8).map((s) => (selected >> 3) * 8 + s % 8) : [];
       const king = game.inCheck() ? game.board.indexOf(game.turn === "w" ? "K" : "k") : -1;
 
       $("board").replaceChildren(...Array.from({ length: 64 }, (_, i) => {
@@ -189,9 +193,10 @@
         b.classList.toggle("last", Boolean(last) && (s === last.from || s === last.to));
         b.classList.toggle("check", s === king);
         b.classList.toggle("selected", s === selected);
-        if (targets.includes(s)) b.classList.add("canGo", ...(piece ? ["full"] : []));
+        if (targets.includes(s)) b.classList.add("canGo");
+        b.classList.toggle("canTake", passed.includes(s) || (Boolean(piece) && targets.includes(s)));
         b.setAttribute("aria-label", name + (piece ? `, ${COLORS[Chess.color(piece)]} ${NAMES[piece.toLowerCase()]}` : "") +
-          (targets.includes(s) ? ", can move here" : ""));
+          (targets.includes(s) ? (piece ? ", can take" : ", can move here") : ""));
         if (piece) b.append(pieceNode(piece));
         if (i % 8 === 0) b.append(el("span", "coord rank", name[1]));
         if (i >= 56) b.append(el("span", "coord file", name[0]));
