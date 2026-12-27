@@ -461,6 +461,7 @@
 
     const lobbyStatus = (text) => { $("lobbyStatus").textContent = text; };
     let shareTimer = 0;
+    let hostCode = PeerConnectionManager.takeHostCode(); // the chat page already shared this room
 
     function leaveRoom() {
       const r = room;
@@ -502,7 +503,8 @@
       store.set("name", name);
       $("enter").disabled = true;
       lobbyStatus(code ? "Joining..." : "Making a room...");
-      const r = room = new Room("typing", { name, minPlayers: 2, maxPlayers: 6 });
+      const r = room = new Room("typing", { name, minPlayers: 2, maxPlayers: 6, code: hostCode });
+      hostCode = null; // it works once
       r.on("closed", (reason) => roomClosed(r, reason));
       r.on("players", () => { if (room === r) showPlayers(); });
       r.on("start", ({ options }) => { if (room === r) startMatch(options); });
@@ -534,6 +536,7 @@
       const { players } = room;
       $("players").replaceChildren(...players.map((p) => el("li", "", p.name + (p.isMe ? " (you)" : ""))));
       $("startRace").disabled = players.length < 2;
+      if (room.isCreator && players.length > 1) PeerConnectionManager.callBack(`${players.at(-1).name} joined!`);
       const choice = `${$("category").selectedOptions[0].text}, ${$("speed").selectedOptions[0].text.toLowerCase()}`;
       lobbyStatus(!room.isCreator ? "Waiting for your friend to start the race..." :
         players.length < 2 ? "Waiting for your friends..." : `You will race with: ${choice}. The fire gets faster and faster, and the last one standing wins.`);
@@ -715,6 +718,7 @@
     if ([...$("speed").options].some((o) => o.value === speed)) $("speed").value = speed;
     showProgress();
     if (Room.codeFromUrl()) openLobby();
+    else if (hostCode) { openLobby(); $("playerName").value ||= "Player"; $("nameForm").requestSubmit(); }
   </script>
 </body>
 </html>

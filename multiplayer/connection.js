@@ -14,8 +14,9 @@ class PeerConnectionManager {
   /**
    * 
    * @param {string|null} name The name of the game
+   * @param {string|null} id Use this ID instead of a random one. See takeHostCode.
    */
-  constructor(name=null) {
+  constructor(name=null, id=null) {
 
     // Network information
     /** @type {string[]} */
@@ -31,7 +32,8 @@ class PeerConnectionManager {
 
     // My information
     /** @type {Peer} */
-    this.peer = new Peer();
+    this.peer = id ? new Peer(id) : new Peer();
+    this.reconnectTries = 0;
     /** @type {string} */
     this.id = null
     /** @type {string[]} */
@@ -63,6 +65,7 @@ class PeerConnectionManager {
     // set up event listeners for incoming connections
     this.peer.on('open', (id) => {
         this.id = id;
+        this.reconnectTries = 0;
         this.logMessage("INFO", `Peer initialized with id: ${id}`, "System");
     });
     this.peer.on('connection', (conn) => {
@@ -78,6 +81,7 @@ class PeerConnectionManager {
     });
     this.peer.on('disconnected', () => {
       this.logMessage("INFO", "Peer disconnected", "System");
+      this.reconnect();
     });
 
 
@@ -93,6 +97,42 @@ class PeerConnectionManager {
         this.heartbeat(peer_id);
       }
     }, 5000);
+  }
+
+  /**
+   * Go back to the PeerJS server with the same ID, so an invite link keeps working.
+   * Browsers slow down hidden tabs, and the server forgets players who are silent for too long.
+   */
+  reconnect() {
+    if (this.hasLeftGame || !this.canConnect || !this.id) return;
+    // The first try is immediate, because timers are slow in a hidden tab
+    setTimeout(() => {
+      if (!this.hasLeftGame && this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect();
+    }, this.reconnectTries++ ? 3000 : 0);
+  }
+
+  /**
+   * The chat page opens a game with ?host=CODE after it posted an invite link with that code.
+   * Returns the code once and removes it from the address, so a refresh does not use it again.
+   * @returns {string|null}
+   */
+  static takeHostCode() {
+    const url = new URL(location.href), code = url.searchParams.get("host");
+    if (!code) return null;
+    url.searchParams.delete("host");
+    try { history.replaceState(null, "", url); } catch { /* opened as a file */ }
+    return /^[0-9a-f-]{36}$/.test(code) ? code : null;
+  }
+
+  /** Show a message in the tab's title until the player comes back to the tab. */
+  static callBack(message) {
+    if (!document.hidden || PeerConnectionManager.oldTitle) return;
+    PeerConnectionManager.oldTitle = document.title;
+    document.title = message;
+    document.addEventListener("visibilitychange", () => {
+      document.title = PeerConnectionManager.oldTitle;
+      PeerConnectionManager.oldTitle = null;
+    }, { once: true });
   }
 
   /**

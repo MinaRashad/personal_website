@@ -15,14 +15,14 @@ class Room {
 
   /**
    * @param {string} game Name of the game. Players of different games cannot mix.
-   * @param {{name?: string, minPlayers?: number, maxPlayers?: number, connection?: PeerConnectionManager}} [options]
+   * @param {{name?: string, minPlayers?: number, maxPlayers?: number, code?: string|null, connection?: PeerConnectionManager}} [options]
    */
-  constructor(game, { name = "Player", minPlayers = 2, maxPlayers = 8, connection } = {}) {
+  constructor(game, { name = "Player", minPlayers = 2, maxPlayers = 8, code = null, connection } = {}) {
     this.game = game;
     this.name = Room.cleanName(name);
     this.minPlayers = minPlayers;
     this.maxPlayers = maxPlayers;
-    this.connection = connection || new PeerConnectionManager(this.name);
+    this.connection = connection || new PeerConnectionManager(this.name, code);
     this.connection.name = this.name;
     this.isCreator = false;
     this.started = false;
@@ -79,7 +79,7 @@ class Room {
 
   /** Open a new room. @returns {Promise<string>} The room code. */
   async create() {
-    await this.connection.getPeerId();
+    await this.until(() => this.connection.id);
     this.isCreator = true;
     this.order = [this.id];
     this.names[this.id] = this.name;
@@ -380,7 +380,7 @@ class Room {
     if (error.type === "peer-unavailable" && !this.isCreator && !this.order.length) this.close("That room does not exist anymore.");
     else if (["network", "server-error", "browser-incompatible"].includes(error.type) && !this.order.length) {
       this.close("Could not connect. Check your internet and try again.");
-    }
+    } else if (error.type === "unavailable-id" && !this.order.length) this.close("That room code is already used. Please make a new room.");
   }
 
   close(reason) {

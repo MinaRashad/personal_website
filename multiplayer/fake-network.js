@@ -20,10 +20,11 @@ class Conn extends Emitter {
   }
 }
 globalThis.Peer = class extends Emitter {
-  constructor() {
+  constructor(id = Math.random().toString(16).slice(2, 10)) { // random, because the order of IDs matters
     super();
-    this.id = Math.random().toString(16).slice(2, 10); // random, because the order of IDs matters
-    network.set(this.id, this);
+    this.id = id;
+    if (network.has(id)) { setTimeout(() => this.emit("error", { type: "unavailable-id" }), 1); return; }
+    network.set(id, this);
     setTimeout(() => this.emit("open", this.id), 1);
   }
   connect(id) {
@@ -37,7 +38,10 @@ globalThis.Peer = class extends Emitter {
     }, 2);
     return a;
   }
-  destroy() { network.delete(this.id); }
+  destroy() { if (network.get(this.id) === this) network.delete(this.id); this.destroyed = true; }
+  /** For tests: the server forgets this player. */
+  forget() { network.delete(this.id); this.disconnected = true; this.emit("disconnected"); }
+  reconnect() { this.disconnected = false; network.set(this.id, this); setTimeout(() => this.emit("open", this.id), 1); }
 };
 const { PeerConnectionManager } = require("./connection.js");
 globalThis.PeerConnectionManager = PeerConnectionManager;

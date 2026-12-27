@@ -362,10 +362,13 @@
     const lobbyStatus = (text) => { $("lobbyStatus").textContent = text; };
     try { $("name").value = localStorage.getItem("chess.name") || ""; } catch { /* storage blocked */ }
 
+    let hostCode = PeerConnectionManager.takeHostCode(); // the chat page already shared this room
+
     function openRoom() {
       const name = $("name").value.trim();
       try { localStorage.setItem("chess.name", name); } catch { /* storage blocked */ }
-      const r = new Room("chess", { name, minPlayers: 2, maxPlayers: 2 });
+      const r = new Room("chess", { name, minPlayers: 2, maxPlayers: 2, code: hostCode });
+      hostCode = null; // it works once
 
       r.on("start", ({ players }) => {
         room = r;
@@ -426,6 +429,7 @@
       r.on("players", (players) => {
         if (players.length === 2 && !r.started) {
           lobbyStatus(`${players[1].name} joined. Starting...`);
+          PeerConnectionManager.callBack(`${players[1].name} joined!`);
           r.start().catch(() => { if (!r.closed) lobbyStatus("That did not work. Ask your friend to open the link again."); });
         } else if (!r.started) lobbyStatus("Waiting for your friend...");
       });
@@ -447,6 +451,7 @@
     $("join").addEventListener("click", () => connect((r) => r.join(code), "Joining..."));
     $("name").addEventListener("keydown", (e) => { if (e.key === "Enter") $(code ? "join" : "create").click(); });
     $("local").addEventListener("click", () => newGame("w"));
+    if (hostCode) $("create").click();
 
     $("copy").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText($("link").value); $("copy").textContent = "COPIED!"; }

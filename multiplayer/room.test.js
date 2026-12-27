@@ -89,3 +89,21 @@ test("a guest cannot start the game", async () => {
   const rooms = await table(2);
   await assert.rejects(rooms[1].start(), /Only the person/);
 });
+
+test("a room can have a code that was chosen before", async () => {
+  const host = new Room("test", { name: "Host", code: "chosen-code" }), guest = new Room("test", { name: "Guest" });
+  assert.equal(await host.create(), "chosen-code");
+  await guest.join("chosen-code");
+  assert.deepEqual(host.players.map((p) => p.name), ["Host", "Guest"]);
+  const second = new Room("test", { code: "chosen-code" });
+  await assert.rejects(second.create(), /already used/);
+});
+
+test("a waiting room comes back when the server forgets it", async () => {
+  const host = new Room("test", { name: "Host" }), guest = new Room("test", { name: "Guest" });
+  const code = await host.create();
+  host.connection.peer.forget();
+  await new Promise((r) => setTimeout(r, 30));
+  await guest.join(code);
+  assert.equal(host.players.length, 2);
+});

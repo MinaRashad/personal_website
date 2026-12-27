@@ -831,7 +831,8 @@
       }
 
       // ====================================================== networking
-      const connectionManager = new PeerConnectionManager();
+      const hostCode = PeerConnectionManager.takeHostCode(); // the chat page already shared this table
+      const connectionManager = new PeerConnectionManager(null, hostCode);
       const engine = new P2PEngine();
       const poker = new Poker(connectionManager, engine);
 
@@ -1074,6 +1075,7 @@
         const key = ids.map((id) => `${id}:${isOpen(id)}:${nameOf(id)}`).join("|");
         if (key !== lobbyKey) {
           lobbyKey = key;
+          if (isLeader && ids.length > 1) PeerConnectionManager.callBack("Someone joined!");
           $("players").replaceChildren(...ids.map((id) => {
             const item = document.createElement("li");
             const label = document.createElement("span");
@@ -2030,6 +2032,7 @@
       connectionManager.getPeerId().then(() => {
         setStatus(invitedRoom ? "Enter your name and join the table." : "Enter your name, then create a table or join one.");
         renderLobby();
+        if (hostCode && !isLeader) $("createButton").click();
       });
 
       let leftShown = false;

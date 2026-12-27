@@ -35,6 +35,16 @@ room.send("hint", "a cat", player.id);    // only one player gets it
 
 `send` does not call your own handler, so apply your own move yourself.
 
+## Invites from the chat
+
+The buttons on the chat page choose a room code, post the invite link and open the game with `?host=CODE`. A game supports this by making its room at once with that code:
+
+```js
+const hostCode = PeerConnectionManager.takeHostCode(); // null when opened normally
+const room = new Room("my-game", { name, code: hostCode });
+if (hostCode) await room.create();
+```
+
 ## Secrets and dice
 
 ```js

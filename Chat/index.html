@@ -112,6 +112,39 @@
             color: var(--text-dim);
         }
 
+        .play {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.8rem;
+        }
+
+        .play button {
+            font: inherit;
+            background: transparent;
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 8px 12px;
+            cursor: pointer;
+        }
+
+        .play button:hover, .play button:focus-visible {
+            background: var(--accent);
+            color: #000;
+        }
+
+        #play-status {
+            flex-basis: 100%;
+            color: var(--text-mid);
+        }
+
+        #play-status:empty {
+            display: none;
+        }
+
         #starfield {
             position: fixed;
             top: 0; left: 0;
@@ -205,6 +238,14 @@
             <div class="chat-status" id="conn-status">● CONNECTING</div>
         </div>
         
+        <div class="play">
+            <span>Play with someone here:</span>
+            <button type="button" data-game="chess">CHESS</button>
+            <button type="button" data-game="typing">TYPING RACE</button>
+            <button type="button" data-game="poker">POKER</button>
+            <div id="play-status" role="status"></div>
+        </div>
+
         <div class="chat-placeholder">
             <div id="chat-loader">
                 <img src="../icons/placeholder.svg" alt="Loading" class="loading-icon">
@@ -235,6 +276,47 @@
             }
         }
         createStars();
+
+        /* Play with someone: open a room in a new tab and post its link in the chat */
+        const games = {
+            chess: { page: '../Projects/Chess/index.html', message: 'Who wants to play chess with me?' },
+            typing: { page: '../Projects/Typing/index.html', message: 'Who wants to race me at typing?' },
+            poker: { page: '../Projects/UltraPoker/index.html', message: 'Who wants to play poker with me?' }
+        };
+
+        /** Players without a name in the games get the name they use in the chat. */
+        function shareName() {
+            const name = String(window.chattable?.user.name ?? '').trim().slice(0, 20);
+            if (!name) return;
+            try {
+                localStorage['chess.name'] ||= name;
+                localStorage['ultrapoker.name'] ||= name;
+                if (!JSON.parse(localStorage['typing.name'] ?? '""')) localStorage['typing.name'] = JSON.stringify(name);
+            } catch { /* storage blocked */ }
+        }
+
+        function invite({ page, message }) {
+            shareName();
+            const playStatus = document.getElementById('play-status');
+            // The code is chosen here, so the link is known before the game has loaded
+            const code = crypto.randomUUID();
+            const link = new URL(page, location.href), host = new URL(page, location.href);
+            link.searchParams.set('room', code);
+            host.searchParams.set('host', code);
+            if (!window.open(host.href, '_blank')) {
+                playStatus.textContent = 'Your browser blocked the new tab. Allow pop-ups for this page and try again.';
+                return;
+            }
+            if (window.chattable?.settings.initialized) {
+                chattable.sendMessage(`${message} ${link.href}`);
+                playStatus.textContent = 'Your game is open in a new tab, and the link is in the chat. Keep that tab open. Its title changes when someone joins.';
+            } else {
+                playStatus.textContent = 'Your game is open in a new tab, but the chat is not ready. Copy the link from the game and paste it here.';
+            }
+        }
+        for (const button of document.querySelectorAll('[data-game]')) {
+            button.addEventListener('click', () => invite(games[button.dataset.game]));
+        }
 
         // Handle iframe loading
         const iframe = document.getElementById('chattable');
