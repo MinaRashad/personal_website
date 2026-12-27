@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>House test</title>
+  <!-- Only for me: GitHub Pages does not publish files that start with an underscore. -->
+  <link rel="stylesheet" href="../fonts.css">
+  <style>
+    body { background: #150e26; color: #cfc3dd; font: 14px/1.5 Pixel, Courier, monospace; margin: 0; padding: 20px 3vw 60px; }
+    h1, h2 { color: #fff; font-weight: normal; margin: 0 0 8px; }
+    h1 { font-size: 24px; } h2 { font-size: 19px; margin-top: 40px; }
+    p { margin: 0 0 14px; }
+    input, button { font: inherit; font-size: 16px; padding: 10px 12px; background: #0b0716; color: #fff; border: 1px solid #ff7eb6; }
+    button { cursor: pointer; } button:hover { background: #ff7eb6; color: #000; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 22px 12px; }
+    .grid.small { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+    figure { margin: 0; }
+    canvas { display: block; image-rendering: pixelated; border-bottom: 2px solid #3b3150; }
+    .small canvas { border: 0; background: #2a1f40; }
+    figcaption { font-size: 13px; color: #fff; margin-top: 6px; }
+    figcaption span { display: block; color: #a597b8; font-size: 12px; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>House test</h1>
+  <p id="numbers"></p>
+
+  <h2>One name</h2>
+  <p><input id="name" aria-label="Name" value="Mina" maxlength="60"></p>
+  <div id="one"></div>
+
+  <h2>Many names</h2>
+  <p><button id="more" type="button">Other names</button></p>
+  <div class="grid" id="many"></div>
+
+  <h2>The same house in every palette</h2>
+  <div class="grid" id="palettes"></div>
+
+  <h2>Every roof, on the narrowest and the widest house</h2>
+  <div class="grid" id="roofs"></div>
+
+  <h2>Every part</h2>
+  <div id="parts"></div>
+
+  <script src="house-parts.js"></script>
+  <script src="house.js"></script>
+  <script>
+    const { buildHouse, planHouse, drawArt, chance, rows, WIDTH, HEIGHT } = Houses;
+    const $ = id => document.getElementById(id);
+
+    function picture(width, height, scale) {
+      const c = Object.assign(document.createElement('canvas'), { width, height });
+      c.style.width = `${width * scale}px`; c.style.height = `${height * scale}px`;
+      return c;
+    }
+    function figure(c, title, text = '') {
+      const f = document.createElement('figure'), caption = document.createElement('figcaption'), small = document.createElement('span');
+      caption.textContent = title; small.textContent = text;
+      caption.append(small); f.append(c, caption);
+      return f;
+    }
+    function house(name, { fixed, title = name, scale = 2, text } = {}) {
+      const c = picture(WIDTH, HEIGHT, scale), h = buildHouse(name, fixed);
+      h.draw(c.getContext('2d'), Array.from({ length: h.windows }, (_, i) => chance(`${name}|light ${i}`) < 0.55));
+      return figure(c, title, text ?? Object.entries(h.ids).map(([slot, id]) => `${slot}: ${[id].flat().join(', ') || 'nothing'}`).join(' / '));
+    }
+
+    const first = ['Mina', 'Dude', 'Alice', 'Karim', 'Zoe', 'Sam', 'Andrew', 'Layla', 'Yuki', 'Omar', 'Greta', 'Pavel', 'Ingrid', 'Bo', 'Fatima', 'Leo', 'Nadia', 'Tom', 'Priya', 'Hugo', 'Marta', 'Ken', 'Rosa', 'Eli'];
+    let page = 0;
+    const showMany = () => $('many').replaceChildren(...first.map(name => house(page ? `${name} ${page + 1}` : name)));
+    $('more').addEventListener('click', () => { page++; showMany(); });
+    const showOne = () => $('one').replaceChildren(house($('name').value, { scale: 4 }));
+    $('name').addEventListener('input', showOne);
+    showMany(); showOne();
+
+    $('palettes').append(...HOUSE_PALETTES.map(({ id }) => house('Greta', { fixed: { palette: id }, title: id, text: '' })));
+    $('roofs').append(...HOUSE_PARTS.roof.flatMap(({ id }) => [3, 5].map(squares => house('Greta', { fixed: { roof: id, squares, floors: 2 }, title: `${id}, ${squares} squares`, text: '' }))));
+
+    for (const [slot, list] of Object.entries(HOUSE_PARTS)) {
+      const title = document.createElement('p'), grid = document.createElement('div');
+      title.textContent = `${slot} (${list.length})`; title.style.margin = '20px 0 8px';
+      grid.className = 'grid small';
+      grid.append(...list.map(part => {
+        const art = part.art ?? rows(part.corner).map((row, i) => row + rows(part.middle)[i]).join('\n'), lines = rows(art);
+        const c = picture(lines[0].length, lines.length, 3), p = HOUSE_PALETTES[0];
+        drawArt(c.getContext('2d'), art, 0, lines.length, { ...HOUSE_COLORS, ...p, v: '#664b7e', G: HOUSE_GLASS.lit });
+        return figure(c, part.id, `${lines[0].length} x ${lines.length}`);
+      }));
+      $('parts').append(title, grid);
+    }
+
+    const looks = new Set(Array.from({ length: 2000 }, (_, i) => JSON.stringify(planHouse(`check ${i}`).ids)));
+    $('numbers').textContent = `${Object.values(HOUSE_PARTS).flat().length} parts and ${HOUSE_PALETTES.length} palettes. 2000 random names gave ${looks.size} different houses.`;
+  </script>
+</body>
+</html>
