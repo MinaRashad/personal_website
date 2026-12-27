@@ -1484,8 +1484,8 @@
         for (const peerId of busted) {
           addLog(`${who(peerId)} ${verb(peerId, "are", "is")} out of chips`, "sys");
         }
-        if (busted.includes(me())) toast("You are out of chips. Stay to watch the rest of the game.");
         const seated = poker.seated;
+        if (busted.includes(me()) && seated.length > 1) toast("You are out of chips. Stay to watch the rest of the game.");
         if (seated.length === 1) {
           state.results.champion = seated[0];
           addLog(`${who(seated[0])} ${verb(seated[0], "win", "wins")} the game`, "win");
@@ -1876,6 +1876,8 @@
       }
 
       function renderResult(state) {
+        // Another player can be ready for the next hand before this one is over here.
+        if (state.phase !== "finished") return;
         const r = state.results;
         const panel = $("result");
         const key = `${state.hand}:${poker.nextHandReady.size}:${poker.leaderId}:${poker.seated.length}`;
@@ -1953,6 +1955,18 @@
           note.textContent = live.length === 1
             ? `🏆 ${who(live[0])} ${verb(live[0], "win", "wins")} the game: everyone else is out of chips or has left.`
             : "Game over: nobody with chips is left at the table.";
+          const players = poker.rematchPlayers;
+          if (players.length > 1 && live[0] === me()) {
+            const button = document.createElement("button");
+            button.className = "btn primary block";
+            button.type = "button";
+            button.textContent = "New game";
+            button.disabled = !players.every((id) => id === me() || poker.nextHandReady.has(id));
+            button.addEventListener("click", startNewGame);
+            next.append(button);
+          } else if (players.length > 1) {
+            note.textContent += ` ${nameOf(live[0])} can start a new game.`;
+          }
           next.append(note);
         } else if (poker.leaderId === me()) {
           const ready = live.filter((id) => id === me() || poker.nextHandReady.has(id)).length;
@@ -1985,7 +1999,21 @@
         }
       }
 
-      function resetForNextHand() {
+      async function startNewGame() {
+        try {
+          const { order } = poker.beginNewGame();
+          await engine.startDeckCeremony(order);
+        } catch (error) {
+          toast(`Could not deal: ${error.message || error}`);
+        }
+      }
+
+      function resetForNextHand(newGame = false) {
+        if (newGame) {
+          for (const peerId of Object.keys(chips)) delete chips[peerId];
+          handNumber = 0;
+          addLog(`A new game begins. Everyone has ${START_STACK} chips`, "sys");
+        }
         gameStarted = false;
         gameBusy = false;
         drawn = false;

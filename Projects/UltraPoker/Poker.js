@@ -78,6 +78,8 @@ class Poker extends Game {
     static REQUEST_TIMEOUT_MS = 10000;
     /** How long to wait for the table to agree that an unreachable player has left. */
     static DEPARTURE_WAIT_MS = 20000;
+    /** Pause before asking a slow player again. */
+    static RETRY_MS = 500;
     /** Community cards in Texas Hold'em; their keys are backed up with key shares. */
     static BOARD_CARDS = 5;
 
@@ -316,7 +318,8 @@ class Poker extends Game {
         const leader = this.leaderId;
         const deckId = this.engine.deckId;
         const target = `${leader}:${deckId}`;
-        if (!leader || leader === this.me || !this.seated.includes(this.me) ||
+        // When the game is over, the players without chips can join a new one.
+        if (!leader || leader === this.me || !(this.seated.includes(this.me) || this.seated.length === 1) ||
             this.gameState?.phase !== "finished" ||
             this.nextHandReadySentTo === target) return;
         if (this.sendTo(leader, { action: "next_hand_ready", deckId })) {
@@ -346,14 +349,39 @@ class Poker extends Game {
         return { order, observers };
     }
 
+    /** Everyone who can play a new game: the winner first, then the others who are still here. @returns {string[]} */
+    get rematchPlayers() {
+        const others = [...new Set([...this.liveOrder, ...this.spectators])]
+            .filter((peerId) => peerId !== this.leaderId && (peerId === this.me || this.isConnected(peerId)));
+        return this.leaderId ? [this.leaderId, ...others] : [];
+    }
+
+    /**
+     * After one player won all the chips, they can start again with everyone.
+     * @returns {{order: string[]}}
+     */
+    beginNewGame() {
+        const order = this.rematchPlayers;
+        if (this.leaderId !== this.me || this.gameState?.phase !== "finished" || this.seated.length !== 1 ||
+            order.length < 2 || !order.every((peerId) => peerId === this.me || this.nextHandReady.has(peerId))) {
+            throw new Error("Wait until every player is ready for the new game.");
+        }
+        for (const peerId of order) {
+            if (peerId !== this.me) this.sendTo(peerId, { action: "new_hand", newGame: true });
+        }
+        this.resetForNextHand(true);
+        return { order };
+    }
+
     /** Reset local gameplay state when a fresh hand is announced. */
-    resetForNextHand() {
+    resetForNextHand(newGame = false) {
+        if (newGame) this.eliminated.clear();
         this.gameState = null;
         this.awaitingDeck = true;
         this.showdownOpen = false;
         this.nextHandReady.clear();
         this.nextHandReadySentTo = null;
-        if (typeof this.onNewHand === "function") this.onNewHand();
+        if (typeof this.onNewHand === "function") this.onNewHand(newGame);
     }
 
     // ----------------------------------------------------------------- moves
@@ -744,12 +772,23 @@ class Poker extends Game {
     /**
      * Ask one peer for a card key: by default its own, or with `keyOf` a
      * departed player's key that the peer holds for its own hole card.
+     * A slow player (a sleeping phone, a hidden tab) is asked again for as long
+     * as they are connected. Giving up would leave this hand stuck forever.
      * @param {string} peerId
      * @param {CardRequest & {keyOf?: string}} request
      * @returns {Promise<number>}
      */
     async requestKeyFromPeer(peerId, request) {
-        const response = await this.request(peerId, "card_key", { action: "card_key_request", ...request });
+        let response = null;
+        while (!response) {
+            try {
+                response = await this.request(peerId, "card_key", { action: "card_key_request", ...request });
+            } catch (error) {
+                const gone = await this.waitFor(() => this.departed.has(peerId), Poker.RETRY_MS);
+                if (gone || this.hasLeftGame || !this.isConnected(peerId) ||
+                    this.engine.deckId !== request.deckId || this.cancelledDeckId === request.deckId) throw error;
+            }
+        }
         if (!P2PEngine.cipher.isKey(response.key)) {
             throw new Error(`${peerId} sent an invalid card key.`);
         }
@@ -809,7 +848,8 @@ class Poker extends Game {
             case "next_hand_ready": {
                 // Not tied to a betting revision, so it also works for cancelled
                 // hands and for a leader who took over. Cleared at each new hand.
-                if (this.leaderId !== this.me || !this.liveOrder.includes(from)) {
+                // It can arrive before this peer has seen that it is the new leader.
+                if (!this.liveOrder.includes(from) && !this.spectators.includes(from)) {
                     throw new Error("Invalid next-hand readiness message.");
                 }
                 this.nextHandReady.add(from);
@@ -820,7 +860,9 @@ class Poker extends Game {
                 if (from !== this.leaderId || (this.gameState && this.gameState.phase !== "finished")) {
                     throw new Error("A new hand can only be started by the leader after a hand ends.");
                 }
-                this.resetForNextHand();
+                const newGame = message.newGame === true;
+                if (newGame && this.seated.length !== 1) throw new Error("The game is not over yet.");
+                this.resetForNextHand(newGame);
                 return;
             }
             default:
