@@ -1,4 +1,5 @@
 /* The parts of the houses on the street. house.js puts them together, _test.html shows them all.
+   _editor/index.html is the easiest way to draw, change and remove them.
 
    One letter is one pixel. Letters are roles and not colors, so every part works with every palette:
 
@@ -22,6 +23,9 @@
              because the tops stand on it. If it is not flat, write tops: false.
      top     stands on the roof. At most 16 wide, or it will only be used on wide houses.
      yard    stands on the street. At most 12 wide and 10 high.
+
+   A part can move. Then the drawing has several frames of the same size, with a line of --- between them, and
+   `speed` is how many milliseconds one frame stays. Visitors who turned animations off only see the first frame.
 
    To add a part, copy one, change the drawing and give it a new id. Only the houses that choose it will change. */
 

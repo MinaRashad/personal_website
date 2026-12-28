@@ -46,7 +46,7 @@
   <script src="house-parts.js"></script>
   <script src="house.js"></script>
   <script>
-    const { buildHouse, planHouse, drawArt, chance, rows, WIDTH, HEIGHT } = Houses;
+    const { buildHouse, planHouse, drawArt, chance, rows, frames, WIDTH, HEIGHT } = Houses;
     const $ = id => document.getElementById(id);
 
     function picture(width, height, scale) {
@@ -62,7 +62,9 @@
     }
     function house(name, { fixed, title = name, scale = 2, text } = {}) {
       const c = picture(WIDTH, HEIGHT, scale), h = buildHouse(name, fixed);
-      h.draw(c.getContext('2d'), Array.from({ length: h.windows }, (_, i) => chance(`${name}|light ${i}`) < 0.55));
+      const draw = () => h.draw(c.getContext('2d'), Array.from({ length: h.windows }, (_, i) => chance(`${name}|light ${i}`) < 0.55), performance.now());
+      draw();
+      if (h.moves) { const timer = setInterval(() => { if (c.isConnected) draw(); else clearInterval(timer); }, 100); }
       return figure(c, title, text ?? Object.entries(h.ids).map(([slot, id]) => `${slot}: ${[id].flat().join(', ') || 'nothing'}`).join(' / '));
     }
 
@@ -82,10 +84,10 @@
       title.textContent = `${slot} (${list.length})`; title.style.margin = '20px 0 8px';
       grid.className = 'grid small';
       grid.append(...list.map(part => {
-        const art = part.art ?? rows(part.corner).map((row, i) => row + rows(part.middle)[i]).join('\n'), lines = rows(art);
+        const art = part.art ? frames(part.art)[0] : rows(frames(part.corner)[0]).map((row, i) => row + rows(frames(part.middle)[0])[i]).join('\n'), lines = rows(art);
         const c = picture(lines[0].length, lines.length, 3), p = HOUSE_PALETTES[0];
         drawArt(c.getContext('2d'), art, 0, lines.length, { ...HOUSE_COLORS, ...p, v: '#664b7e', G: HOUSE_GLASS.lit });
-        return figure(c, part.id, `${lines[0].length} x ${lines.length}`);
+        return figure(c, part.id, `${lines[0].length} x ${lines.length}${part.speed ? ', moves' : ''}`);
       }));
       $('parts').append(title, grid);
     }

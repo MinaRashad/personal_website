@@ -21,13 +21,16 @@
   }, null)?.part;
 
   const rows = art => art.trim().split('\n').map(row => row.trim());
+  /** A drawing that moves has several frames, with a line of --- between them. */
+  const frames = art => art.trim().split(/\n\s*---\s*\n/);
+  const size = art => { const lines = rows(frames(art)[0]); return { width: lines[0].length, height: lines.length }; };
   const mirror = art => rows(art).map(row => [...row].reverse().join('')).join('\n');
 
   /**
    * Decide what a house looks like, without drawing it.
    * @param {string} name
    * @param {{palette?, wall?, window?, door?, roof?, top?, yard?, squares?, floors?}} [fixed] choose some things yourself, with ids
-   * @returns {{ids: object, pieces: {art: string, x: number, y: number, slot: string}[], height: number}}
+   * @returns {{ids: object, pieces: {art: string, speed: number, x: number, y: number, slot: string}[], height: number}}
    *   x and y are the bottom left corner of a piece, counted from the street
    */
   function planHouse(name, fixed = {}) {
@@ -37,10 +40,10 @@
     const palette = HOUSE_PALETTES.find(p => p.id === fixed.palette) ?? choose(`${name}|palette`, HOUSE_PALETTES);
     const squares = fixed.squares ?? number('squares', 3, 5), floors = fixed.floors ?? number('floors', 1, 3);
     const width = squares * SQUARE, wallTop = floors * SQUARE, left = MIDDLE - width / 2;
-    const pieces = [], add = (slot, art, x, y) => pieces.push({ slot, art, x, y });
+    const pieces = [], add = (slot, part, x, y, art = part.art) => pieces.push({ slot, art, speed: part.speed, x, y });
 
     const wall = pick('wall');
-    for (let floor = 0; floor < floors; floor++) for (let i = 0; i < squares; i++) add('wall', wall.art, left + i * SQUARE, floor * SQUARE);
+    for (let floor = 0; floor < floors; floor++) for (let i = 0; i < squares; i++) add('wall', wall, left + i * SQUARE, floor * SQUARE);
 
     const door = pick('door'), doorAt = number('door place', 0, squares - 1);
     const fits = where => HOUSE_PARTS.window.filter(part => !part.where || part.where === where);
@@ -52,31 +55,31 @@
     for (let floor = 0; floor < floors; floor++) {
       for (let i = 0; i < squares; i++) {
         const isDoor = !floor && i === doorAt;
-        add(isDoor ? 'door' : 'window', (isDoor ? door : windows++ === specialAt && special ? special : floor ? up : ground).art, left + i * SQUARE, floor * SQUARE);
+        add(isDoor ? 'door' : 'window', (isDoor ? door : windows++ === specialAt && special ? special : floor ? up : ground), left + i * SQUARE, floor * SQUARE);
       }
     }
 
-    const roof = pick('roof'), roofTop = wallTop + rows(roof.middle).length;
-    add('roof', roof.corner, left - OVERHANG, wallTop);
-    for (let i = 1; i < squares - 1; i++) add('roof', roof.middle, left + i * SQUARE, wallTop);
-    add('roof', mirror(roof.corner), left + width - SQUARE, wallTop);
+    const roof = pick('roof'), roofTop = wallTop + size(roof.middle).height;
+    add('roof', roof, left - OVERHANG, wallTop, roof.corner);
+    for (let i = 1; i < squares - 1; i++) add('roof', roof, left + i * SQUARE, wallTop, roof.middle);
+    add('roof', roof, left + width - SQUARE, wallTop, mirror(roof.corner));
 
     // Tops stand next to each other on the flat middle of the roof, with the free space shared at random
     const tops = [];
     let free = (squares - 2) * SQUARE;
     if (roof.tops !== false) {
       for (let i = 0, count = number('tops', 1, 3); i < count; i++) {
-        const top = pick('top', HOUSE_PARTS.top.filter(part => rows(part.art)[0].length <= free && !tops.includes(part)), `top ${i}`);
+        const top = pick('top', HOUSE_PARTS.top.filter(part => size(part.art).width <= free && !tops.includes(part)), `top ${i}`);
         if (!top || tops.includes(top)) break;
         tops.push(top);
-        free -= rows(top.art)[0].length;
+        free -= size(top.art).width;
       }
       let x = left + SQUARE;
       tops.forEach((top, i) => {
         const gap = i === tops.length - 1 ? Math.round(free * chance(`${name}|gap`)) : Math.floor(free * chance(`${name}|gap ${i}`) / 2);
         x += gap; free -= gap;
-        add('top', top.art, x, roofTop);
-        x += rows(top.art)[0].length;
+        add('top', top, x, roofTop);
+        x += size(top.art).width;
       });
     }
 
@@ -90,10 +93,10 @@
       if (!yard || yards.includes(yard)) break;
       yards.push(yard);
       places.splice(places.indexOf(place), 1);
-      add('yard', yard.art, Math.round(place.x - rows(yard.art)[0].length / 2), 0);
+      add('yard', yard, Math.round(place.x - size(yard.art).width / 2), 0);
     }
 
-    const height = Math.max(...pieces.map(piece => piece.y + rows(piece.art).length));
+    const height = Math.max(...pieces.map(piece => piece.y + size(piece.art).height));
     const ids = {
       palette: palette.id, squares, floors, wall: wall.id, window: up.id, ground: ground.id, door: door.id, roof: roof.id,
       special: special?.id ?? [], tops: tops.map(part => part.id), yards: yards.map(part => part.id)
@@ -108,7 +111,10 @@
     return `rgb(${parts(a).map((value, i) => Math.round((value + other[i]) / 2)).join()})`;
   }
 
-  /** Draw rows of letters. `x` and `bottom` are pixels of the canvas. */
+  /** The color of every letter, except glass. */
+  const colorsOf = palette => ({ ...HOUSE_COLORS, ...palette, v: mix(palette.W, palette.w) });
+
+  /** Draw rows of letters, one frame. `x` and `bottom` are pixels of the canvas. */
   function drawArt(pen, art, x, bottom, colors, columns = Infinity) {
     const lines = rows(art);
     lines.forEach((line, row) => [...line].forEach((letter, column) => {
@@ -119,20 +125,27 @@
   }
 
   /**
-   * @returns {{ids: object, height: number, wallTop: number, windows: number, draw: (pen: CanvasRenderingContext2D, lights: boolean[]) => void}}
-   *   `windows` is how many lights the house has
+   * @returns {{ids: object, height: number, wallTop: number, windows: number, draw: (pen: CanvasRenderingContext2D, lights: boolean[], time?: number) => void, moves: boolean, moment: (time: number) => string}}
+   *   `windows` is how many lights the house has. `time` is in milliseconds, and at 0 everything shows its first frame.
+   *   `moment` gives the same text for two times if the house looks the same at both, so it does not have to be drawn again
    */
   function buildHouse(name, fixed) {
     const plan = planHouse(name, fixed), { palette, pieces, wall } = plan;
-    const colors = { ...HOUSE_COLORS, ...palette, v: mix(palette.W, palette.w) };
+    const colors = colorsOf(palette);
+    for (const piece of pieces) piece.frames = frames(piece.art);
+    const frameAt = (piece, time) => piece.frames.length < 2 ? 0 : Math.floor(time / piece.speed) % piece.frames.length;
+    const moving = pieces.filter(piece => piece.frames.length > 1);
     const shade = (pen, x, y, w, h) => { pen.fillStyle = 'rgba(10, 5, 25, 0.28)'; pen.fillRect(x, y, w, h); };
     return {
       ids: plan.ids, height: plan.height, wallTop: wall.height,
       windows: pieces.filter(piece => piece.slot !== 'wall' && piece.art.includes('G')).length,
-      draw(pen, lights) {
+      moves: moving.length > 0,
+      moment: time => moving.map(piece => frameAt(piece, time)).join(),
+      draw(pen, lights, time = 0) {
         pen.clearRect(0, 0, WIDTH, HEIGHT);
         let light = 0, shaded = false;
-        for (const { slot, art, x, y } of pieces) {
+        for (const piece of pieces) {
+          const { slot, x, y } = piece, art = piece.frames[frameAt(piece, time)];
           if (slot === 'wall') { // small tiles repeat until the square is full
             const tile = rows(art);
             for (let dy = 0; dy < SQUARE; dy += tile.length) for (let dx = 0; dx < SQUARE; dx += tile[0].length) drawArt(pen, art, x + dx, HEIGHT - y - dy, colors);
@@ -143,13 +156,13 @@
             shade(pen, wall.left, HEIGHT - wall.height, wall.width, 1);
             shaded = true;
           }
-          const lit = art.includes('G') && lights[light++];
+          const lit = piece.art.includes('G') && lights[light++]; // glass in any frame counts, so the lights stay with their windows
           drawArt(pen, art, x, HEIGHT - y, { ...colors, G: lit ? HOUSE_GLASS.lit : HOUSE_GLASS.dark });
         }
       }
     };
   }
 
-  const api = { buildHouse, planHouse, drawArt, chance, rows, WIDTH, HEIGHT, SQUARE };
+  const api = { buildHouse, planHouse, drawArt, colorsOf, chance, rows, frames, size, WIDTH, HEIGHT, SQUARE };
   if (typeof module !== 'undefined') module.exports = api; else root.Houses = api;
 })(globalThis);

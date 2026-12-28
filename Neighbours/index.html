@@ -84,16 +84,8 @@
 
   <script src="house-parts.js"></script>
   <script src="house.js"></script>
+  <script src="neighbours.js"></script>
   <script>
-    /* To add a neighbour, copy this line into the list and change it:
-       { name: 'Their name', url: 'https://their.website', banner: 'https://their.website/banner.gif' },
-       Without a banner, the sign shows the address of the website. My own drawings of banners are in banners/.
-       The name decides what the house looks like. To choose some parts yourself, add for example
-       look: { palette: 'mint', roof: 'castle' }. The names of all parts are in house-parts.js, and _test.html shows them. */
-    const neighbours = [
-      { name: 'Yoyo', url: 'https://adiabatic.garden', banner: 'banners/adiabatic-garden.png', look: { palette: 'moss', wall: 'planks', roof: 'garden' } }
-    ];
-
     const { buildHouse, chance, WIDTH, HEIGHT } = Houses;
     const PIXEL = 3, STREET = 72, ROW = 450; // one pixel of the drawings is 3 pixels on the screen
     const $ = id => document.getElementById(id);
@@ -151,7 +143,7 @@
 
     /* ---- The street ---- */
 
-    const homes = [];
+    const homes = [], still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     function addHouse({ name, url, banner, look }, isMine = false) {
       const item = el('li'), link = el('a', 'lot'), picture = canvas(WIDTH, HEIGHT), sign = el('span', 'banner'), image = el('img');
       const house = buildHouse(name, look), pen = picture.getContext('2d');
@@ -167,14 +159,18 @@
       item.append(link);
       $('street').append(item);
       // Visitors turn all the lights on
-      const home = { lights, visited: false, draw() {
-        house.draw(pen, home.visited ? lights.map(() => true) : lights);
+      const start = chance(`${name}|start`) * 60000; // so two houses with the same cat do not move together
+      const home = { lights, visited: false, moment: '', time: () => still ? 0 : performance.now() + start, draw() {
+        const time = home.time();
+        home.moment = house.moment(time);
+        house.draw(pen, home.visited ? lights.map(() => true) : lights, time);
         drawLamp(painter(picture));
-      } };
+      }, move() { if (house.moment(home.time()) !== home.moment) home.draw(); } };
       for (const [event, visited] of [['mouseenter', true], ['focus', true], ['mouseleave', false], ['blur', false]]) {
         link.addEventListener(event, () => { home.visited = visited; home.draw(); });
       }
       home.draw();
+      if (house.moves && !still) setInterval(home.move, 50);
       homes.push(home);
     }
 
@@ -190,12 +186,12 @@
     $('intro').textContent = neighbours.length ? 'These are websites I like to live next to. Click a house to visit it.'
       : 'It is a quiet street. So far I am the only one who lives here.';
     drawStreet();
-    addHouse({ name: 'Mina', url: '../index.html', banner: '../icons/planets/banner.gif', look: { palette: 'plum', top: 'observatory', roof: 'flat', squares: 4, floors: 2 } }, true);
+    addHouse(myHouse, true);
     for (const neighbour of neighbours) addHouse(neighbour);
     for (let i = 0; i < Math.max(1, 2 - neighbours.length); i++) addEmptyLot(i);
 
     // Now and then someone turns a light on or off
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+    if (!still) setInterval(() => {
       const home = homes[Math.floor(Math.random() * homes.length)], i = Math.floor(Math.random() * home.lights.length);
       home.lights[i] = !home.lights[i];
       home.draw();
