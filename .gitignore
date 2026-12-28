@@ -1,2 +1,5 @@
 # Art files
 *.aseprite
+
+# My tool for the house drawings, it stays on my computer
+Neighbours/_editor/
