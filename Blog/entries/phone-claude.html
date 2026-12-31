@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEVLOG_005: CLAUDE_IN_MY_PHONE | Terminal Logs</title>
+    <link rel="stylesheet" href="../../fonts.css">
+    <link rel="stylesheet" href="../blog.css">
+</head>
+<body>
+    <div class="terminal-container">
+        <a href="../index.html" class="back-link">&lt; BACK TO LOGS</a>
+
+        <article>
+            <header>
+                <h1 class="prompt">CLAUDE_IN_MY_PHONE<span class="cursor"></span></h1>
+                <div class="post-meta">DATE: 2026-12-31 | STATUS: DECLASSIFIED</div>
+            </header>
+
+            <section class="content">
+
+                <h2>01 // Context</h2>
+                <p>
+                    &emsp;&emsp;&emsp;I recently got a new phone, so I wanted to repurpose my old one (a Samsung S23 FE) to do things for me.
+                    I had heard about Claude Duet, an AI agent that keeps working in the background and messages you, and I wanted to make something
+                    similar to it. So I put <a href="https://claude.com/claude-code" target="_blank" rel="noopener noreferrer">Claude Code</a>
+                    on the old phone and connected it to Telegram.
+                </p>
+
+                <h2>02 // Running it on Android</h2>
+                <p>
+                    &emsp;&emsp;&emsp;Claude Code is made for computers, so I installed Termux, which is a terminal for Android, and then Ubuntu inside it
+                    using proot-distro. This works without rooting the phone. For the battery, volume, clipboard and so on, Claude uses the commands from Termux:API.
+                </p>
+
+                <h2>03 // Controlling the screen</h2>
+                <p>
+                    &emsp;&emsp;&emsp;For everything else it has to use the screen like I do. I used ADB for this, which normally controls an Android phone from
+                    a computer. With wireless debugging, the phone can connect to itself:
+                </p>
+                <pre><code>adb connect 127.0.0.1:PORT
+adb exec-out screencap -p &gt; screen.png
+adb shell input tap 540 1200</code></pre>
+                <p>
+                    &emsp;&emsp;&emsp;Claude takes a screenshot, figures out where to tap, then takes another one to see if it worked.
+                </p>
+
+                <h2>04 // Wireless debugging keeps turning off</h2>
+                <p>
+                    &emsp;&emsp;&emsp;Every time the phone restarts, wireless debugging is off, and I can't use ADB to turn it back on because ADB needs it
+                    to be on in the first place. The fix was a very small Android app that has permission to change this setting. A script in
+                    Termux sends it a message with a secret token and the app turns wireless debugging on.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;Then there is the port, because Android picks a random one. The script tries the ports on the phone until it finds one that
+                    replies like ADB does. The whole thing takes around 15 seconds.
+                </p>
+
+                <h2>05 // Telegram</h2>
+                <p>
+                    &emsp;&emsp;&emsp;Claude Code has a plugin that connects it to a Telegram bot. The bot only answers my account, and it can send files,
+                    so I can ask for a screenshot and get it in the chat.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;I also wanted it to work after a restart without me opening anything. Termux:Boot runs a script when the phone starts,
+                    and that script starts Claude in tmux. If Claude exits, it is started again after 30 seconds.
+                </p>
+
+                <h2>06 // The lock screen</h2>
+                <p>
+                    &emsp;&emsp;&emsp;I did not solve this one. If the phone is locked, Claude can wake the screen but it only sees the lock screen.
+                    For now the screen stays on while the phone is charging.
+                </p>
+
+                <p>
+                    &emsp;&emsp;&emsp;Btw, this post was done completely on my phone by messaging my phone on Telegram.
+                </p>
+
+            </section>
+        </article>
+    </div>
+</body>
+</html>
