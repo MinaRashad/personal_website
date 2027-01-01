@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEVLOG_006: GAME_NIGHT | Terminal Logs</title>
+    <link rel="stylesheet" href="../../fonts.css">
+    <link rel="stylesheet" href="../blog.css">
+    <style>
+        pre { overflow-x: auto; }
+        figure { margin: 24px 0; }
+        figure img { width: 100%; height: auto; display: block; border: 1px solid var(--border); }
+        figcaption { font-size: 0.8em; color: var(--text-dim); margin-top: 6px; }
+    </style>
+</head>
+<body>
+    <div class="terminal-container">
+        <a href="../index.html" class="back-link">&lt; BACK TO LOGS</a>
+
+        <article>
+            <header>
+                <h1 class="prompt">GAME_NIGHT<span class="cursor"></span></h1>
+                <div class="post-meta">DATE: 2027-01-01 | STATUS: DECLASSIFIED</div>
+            </header>
+
+            <section class="content">
+
+                <h2>01 // Context</h2>
+                <p>
+                    &emsp;&emsp;&emsp;I wanted to play a game on the TV with my family. These were the constraints:
+                </p>
+                <ul>
+                    <li>From 2 to 4 players</li>
+                    <li>Two of the players don't know English, so it has to be in Egyptian Arabic</li>
+                    <li>The same two don't play games often</li>
+                    <li>You join by scanning a QR code on the TV</li>
+                </ul>
+                <p>
+                    &emsp;&emsp;&emsp;I went with a drawing game. One player gets a word and draws it, and the others guess what it is.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;I asked <a href="phone-claude.html">the Claude that lives on my old phone</a> to build it.
+                </p>
+                <h2>02 // Connection</h2>
+                <p>
+                    &emsp;&emsp;&emsp;The game runs in the browser of the TV and the phones connect to it. I already had P2P code from <a href="ultra-poker.html">Ultra Poker</a>,
+                    so I wanted to reuse it. It worked when we tested it on the phone. On the TV we got this error:
+                </p>
+                <pre><code>Failed to execute 'setLocalDescription' on 'RTCPeerConnection':
+Failed to set local offer sdp: Failed to create data channel.</code></pre>
+                <p>
+                    &emsp;&emsp;&emsp;The browser on my TV does not support data channels, which is what PeerJS uses to send messages. This means P2P is not possible on this TV.
+                    I still wanted to use my connection code, so we replaced PeerJS with a small class that has the same functions. It sends the messages to a
+                    WebSocket server on the old phone and the server passes them on.
+                </p>
+                <h2>03 // Emojis</h2>
+                <p>
+                    &emsp;&emsp;&emsp;There is also a bug in PeerJS 1.3.2. Each player picks an animal emoji, and in the first test the players connected and then never showed up
+                    in the game. This is what the message looked like:
+                </p>
+                <pre><code>sent:      {"name": "Mina 🦁", "transferId": "abc"}
+received:  {"114": 97, "name": "Mina ߦẴ"}</code></pre>
+                <p>
+                    &emsp;&emsp;&emsp;PeerJS calculates the wrong length for the emoji and then reads everything after it from the wrong place. This does not happen with Arabic letters.
+                    Now we escape everything that is not ASCII before sending it:
+                </p>
+                <pre><code>JSON.stringify(data).replace(/[\u0080-\uffff]/g,
+  (c) =&gt; "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"))</code></pre>
+                <h2>04 // Sound</h2>
+                <p>
+                    &emsp;&emsp;&emsp;The first version had no sound, and the TV turned its screen off while we were playing. I think it does that when nothing is playing.
+                    So we added music and sound effects. Then the music went off in the middle of the game and there was no zaghrouta (the sound people make at Egyptian
+                    weddings) when someone won. The TV was reporting that all of it was playing.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;I think the Web Audio API makes no sound on this TV. The page also closes if it has three audio elements. Now everything plays from one audio
+                    element, and the music stops for a second when there is a sound effect.
+                </p>
+                <p>
+                    &emsp;&emsp;&emsp;The zaghrouta is <a href="https://freesound.org/s/687474/" target="_blank" rel="noopener noreferrer">this recording</a> by Slimane27.
+                </p>
+                <h2>05 // More games</h2>
+                <p>
+                    &emsp;&emsp;&emsp;My brother wanted to try Gartic Phone on the TV. The website closes after around 25 seconds there, so we made our own version.
+                </p>
+                <figure>
+                    <img src="game-night-phone.png" alt="Our version of Gartic Phone: a sentence and the drawing of it" width="1280" height="720">
+                    <figcaption>"An elephant driving a tuktuk on top of the pyramid", drawn by Claude</figcaption>
+                </figure>
+                <p>
+                    &emsp;&emsp;&emsp;Then I asked for Spyfall. Everyone knows the place except the spy, and you ask each other questions to find out who it is. We changed the places to
+                    ones you would find in Egypt, like a koshary shop.
+                </p>
+                <figure>
+                    <img src="game-night-spy.png" alt="Spyfall on the TV: the time left, the list of places and the players" width="1280" height="720">
+                    <figcaption>Spyfall with the list of places</figcaption>
+                </figure>
+                <h2>06 // Playing it here</h2>
+                <p>
+                    &emsp;&emsp;&emsp;The games are in the maze <a href="../../Projects/GameNight/index.html">under Ultra Poker</a>. This version uses the P2P code because browsers on
+                    computers support data channels. You need a computer and at least two phones. It is only in Arabic for now.
+                </p>
+
+            </section>
+        </article>
+    </div>
+</body>
+</html>
