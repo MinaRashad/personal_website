@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Night | Mina Eskandar</title>
+  <meta name="description" content="Three party games in Egyptian Arabic for one big screen and 2 to 4 phones.">
+  <script>
+    // Phones that scanned the QR code go straight to the game
+    { const room = new URLSearchParams(location.search).get("room"); if (/^[0-9a-f]{8}$/.test(room || "")) location.replace("menu/?room=" + room + location.hash); }
+  </script>
+  <link rel="stylesheet" href="../../fonts.css">
+  <link rel="stylesheet" href="../../Blog/blog.css">
+  <style>
+    table { border-collapse: collapse; margin: 24px 0; }
+    td { border: 1px solid var(--border); padding: 8px 12px; }
+    .start { display: inline-block; margin: 8px 0 4px; padding: 14px 26px; border: 1px solid var(--accent); background: rgba(122, 106, 238, 0.2); color: var(--text-hi); font: bold 1.1em 'Courier New', monospace; text-decoration: none; }
+    .start:hover, .start:focus-visible { background: var(--accent); color: #fff; }
+    #small { display: none; border-left: 3px solid #ffb454; padding-left: 12px; }
+    @media (max-width: 700px) { .terminal-container { padding: 20px; } #small { display: block; } }
+  </style>
+</head>
+<body>
+  <div class="terminal-container">
+    <a href="../../index.html" class="back-link">&lt; RETURN TO MAP</a>
+    <header><h1 class="prompt">Game_Night<span class="cursor"></span></h1></header>
+    <p>Games I made to play with my family, so they are in Egyptian Arabic. Open this page on a computer, press start and scan the QR code with 2 to 4 phones.</p>
+    <p id="small">To play, open this page on a computer.</p>
+    <a class="start" href="menu/tv.html">[ START ]</a>
+    <table>
+      <tr><td lang="ar" dir="rtl">ارسم وخمّن</td><td>One player draws a word and the others pick it from a list</td><td>2 to 4 players</td></tr>
+      <tr><td lang="ar" dir="rtl">التليفون الخربان</td><td>Our version of Gartic Phone</td><td>3 or 4 players</td></tr>
+      <tr><td lang="ar" dir="rtl">مين الجاسوس؟</td><td>Spyfall with places in Egypt</td><td>3 or 4 players</td></tr>
+    </table>
+    <p><small>Phones connect directly to the big screen, so players can see each other's IP address, and some office or school networks block it.</small></p>
+    <p>Blog post: <a href="../../Blog/entries/game-night.html" style="color: var(--terminal-green)">DEVLOG_006</a></p>
+  </div>
+</body>
+</html>

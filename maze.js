@@ -152,7 +152,8 @@ const MAZE = {
       theme: '#ffd166', hum: 196,
       exits: {
         north: { to: 'folklored_node', note: "folklor'ed" },
-        east: { to: 'chess_node', note: 'Chess' }
+        east: { to: 'chess_node', note: 'Chess' },
+        south: { to: 'game_night_node', note: 'Game Night' }
       }
     },
     'chess_node': {
@@ -176,7 +177,20 @@ const MAZE = {
       href: 'Projects/Typing/index.html',
       theme: '#ff9a3d', hum: 155.6,
       exits: {
-        north: { to: 'chess_node', note: 'Chess' }
+        north: { to: 'chess_node', note: 'Chess' },
+        west: { to: 'game_night_node', note: 'Game Night' }
+      }
+    },
+    'game_night_node': {
+      type: 'room',
+      name: 'Game Night',
+      desc: 'Games I made to play with my family on the TV. You need a computer and at least two phones. They are in Egyptian Arabic.',
+      image: 'icons/tv.png',
+      href: 'Projects/GameNight/index.html',
+      theme: '#4fd6a0', hum: 185,
+      exits: {
+        north: { to: 'ultra_poker_node', note: 'Ultra Poker' },
+        east: { to: 'typing_node', note: 'Burning Library' }
       }
     },
     'blog_node': {

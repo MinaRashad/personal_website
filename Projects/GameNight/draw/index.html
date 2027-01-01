@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="ar" dir="rtl" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ارسم وخمّن</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#231a3d;color:#fff;font:20px/1.4 system-ui,"Noto Sans Arabic",sans-serif;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));--me:#ffc93c}
+#top{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}#top b{font-size:30px}#top i{margin-inline-start:auto;font-style:normal;color:var(--me)}
+#bar{height:8px;border-radius:4px;background:#3b2e60;margin:6px 0 10px;overflow:hidden;visibility:hidden}#bar i{display:block;height:100%;background:var(--me);width:100%}
+#main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}h1{font-size:30px;margin:0}p{margin:0;color:#cfc6ea}
+button{font:inherit;font-weight:700;border:0;border-radius:16px;color:#231a3d;background:#fff;padding:14px;min-height:60px;touch-action:manipulation}button:active{transform:scale(.97)}button:disabled{opacity:.35}
+.big{font-size:28px;min-height:84px;background:var(--me)}.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.pics button{font-size:38px;padding:4px;min-height:70px;background:#3b2e60}.pics .on{background:var(--me)}
+input{font:inherit;text-align:center;border:0;border-radius:16px;padding:14px;background:#3b2e60;color:#fff;-webkit-user-select:text;user-select:text}input::placeholder{color:#a99cd0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0;max-height:520px}.opts button{font-size:25px;padding:6px}.opts .no{background:#3b2e60;color:#8577ae;text-decoration:line-through}.emoji{font-size:110px;line-height:1.1}
+.word{font-size:34px;font-weight:800;color:var(--me)}#pad{touch-action:none;background:#fff;border-radius:14px;display:block;margin:auto;max-width:100%}
+.tools{display:flex;gap:6px;justify-content:center}.tools button{min-height:46px;height:46px;flex:1;padding:0;border-radius:12px;font-size:22px;border:3px solid transparent}.tools .on{border-color:#fff;box-shadow:0 0 0 3px var(--me)}
+#net{position:fixed;inset:0;background:#231a3df2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;z-index:9}
+</style></head><body><div id="top"></div><div id="bar"><i></i></div><div id="main"></div><div id="net"><div class="emoji">📺</div><h1 id="nt"></h1><p id="np"></p></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"></script><script src="../../../multiplayer/connection.js"></script><script src="../shared/net.js"></script><script src="../shared/ink.js"></script><script>
+const $ = (i) => document.getElementById(i), el = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; }, num = (n) => Number(n).toLocaleString("ar-EG");
+const AVATARS = ["🐱", "🦁", "🐼", "🐸", "🦊", "🐵", "🐨", "🐰", "🦄", "🐧", "🐙", "🦋"], code = new URLSearchParams(location.search).get("room") || "";
+const SEAT = "rasma-" + location.hash.slice(1); // a # lets one browser hold several players, for tests
+const store = { get(k) { try { return localStorage.getItem(SEAT + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(SEAT + k, v); } catch {} } };
+let token = store.get("token"); if (!/^[0-9a-f]{32}$/.test(token || "")) { token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""); store.set("token", token); }
+let avatar = store.get("avatar"), name = store.get("name") || "", joined = store.get("room") === code, V = {}, key = "", end = 0, full = 1, link, lockTimer;
+const main = (...k) => $("main").replaceChildren(...k), act = (m) => link.send(m);
+function net(title, text) { $("net").style.display = title ? "flex" : "none"; $("nt").textContent = title || ""; $("np").textContent = text || ""; }
+function enter() { joined = true; store.set("room", code); store.set("avatar", avatar); store.set("name", name); link.hello({ token, avatar, name }); keepOn(); }
+function choose(note) {
+  key = "join"; $("top").replaceChildren(); $("bar").style.visibility = "hidden";
+  const go = el("button", { className: "big", textContent: "ادخل", disabled: !avatar, onclick: () => { name = inp.value; go.disabled = true; enter(); setTimeout(() => go.disabled = false, 1500); } });
+  const inp = el("input", { placeholder: "اسمك (مش لازم)", maxLength: 12, value: name }), pics = el("div", { className: "pics" });
+  for (const a of AVATARS) pics.append(el("button", { textContent: a, className: a === avatar ? "on" : "", onclick(e) { avatar = a; go.disabled = false; for (const b of pics.children) b.classList.toggle("on", b === e.currentTarget); } }));
+  main(el("h1", { textContent: note || "اختار شكلك" }), pics, inp, go);
+}
+function show(v) {
+  V = v; end = Date.now() + v.left; net();
+  if (v.s === "refused") { joined = false; return choose({ taken: "الشكل ده اتاخد، اختار غيره", full: "اللعبة كاملة، ٤ لعيبة بس" }[v.why]); }
+  document.body.style.setProperty("--me", v.me.color); $("top").replaceChildren(el("b", { textContent: v.me.avatar }), v.me.name, el("i", { textContent: v.s === "lobby" ? "" : num(v.me.score) + " ⭐" }));
+  const timed = ["choose", "draw", "guess"].includes(v.s), k = v.s + "|" + (v.turn || "") + "|" + (v.words || ""); $("bar").style.visibility = timed ? "visible" : "hidden";
+  if (k !== key) full = v.s === "choose" ? 15000 : 80000;
+  if (v.s === "draw") { if (k !== key) { key = k; pad(v); } return; } // never redraw the pad while drawing
+  key = k;
+  if (v.s === "lobby") main(el("div", { className: "emoji", textContent: v.me.avatar }), el("h1", { textContent: "إنت جوه اللعبة!" }), v.can ? el("button", { className: "big", textContent: "يلا نبدأ! 🎨", onclick: () => act({ do: "start" }) }) : el("p", { textContent: "مستنيين حد كمان يدخل..." }), el("button", { textContent: "غيّر الشكل", onclick: () => { act({ do: "quit" }); joined = false; store.set("room", ""); choose(); } }));
+  if (v.s === "choose") main(el("h1", { textContent: "دورك ترسم! اختار كلمة" }), ...v.words.map((w, n) => el("button", { className: "big", textContent: w, onclick: () => act({ do: "pick", n }) })));
+  if (v.s === "pick") main(el("div", { className: "emoji", textContent: v.drawer?.avatar || "🎨" }), el("h1", { textContent: "بص على الشاشة" }), el("p", { textContent: "الرسم هيبدأ دلوقتي" }));
+  if (v.s === "wait") main(el("div", { className: "emoji", textContent: "⏳" }), el("h1", { textContent: "مستنيين باقي اللعيبة..." }));
+  if (v.s === "guess") guess(v);
+  if (v.s === "reveal") main(el("p", { textContent: "الكلمة كانت" }), el("div", { className: "word", textContent: v.word }), el("h1", { textContent: v.gained ? "+" + num(v.gained) + " ⭐" : "معلش، المرة الجاية 💪" }));
+  if (v.s === "end") main(el("div", { className: "emoji", textContent: v.rank === 1 ? "🏆" : ["", "", "🥈", "🥉", "👏"][v.rank] || "👏" }), el("h1", { textContent: v.rank === 1 ? "مبروك! المركز الأول" : "برافو عليك!" }), el("p", { textContent: num(v.me.score) + " ⭐" }), el("button", { className: "big", textContent: "نلعب تاني", onclick: () => act({ do: "start" }) }));
+}
+function guess(v) {
+  clearTimeout(lockTimer);
+  if (v.done) return main(el("div", { className: "emoji", textContent: v.out ? "🙈" : "🎉" }), el("h1", { textContent: v.out ? "معلش، المرة الجاية" : "صح! +" + num(v.gained) }), el("p", { textContent: "استنى الباقيين" }));
+  const off = !v.open || v.lock > 0, box = el("div", { className: "opts" });
+  v.options.forEach((w, n) => box.append(el("button", { textContent: w, className: v.wrong.includes(n) ? "no" : "", disabled: off || v.wrong.includes(n), onclick: () => { for (const b of box.children) b.disabled = true; act({ do: "guess", n }); } })));
+  main(el("h1", { textContent: !v.open ? "استنى الرسمة على الشاشة..." : v.lock ? "لأ، مش دي! ثانية واحدة" : "إيه ده؟" }), box);
+  if (v.lock) lockTimer = setTimeout(() => { V.lock = 0; if (V.s === "guess") guess(V); }, v.lock + 60);
+}
+function pad(v) {
+  let color = 0, width = 1, strokes = v.strokes || [], cur = null, out = [], pid = null;
+  const cv = el("canvas", { id: "pad" }), g = cv.getContext("2d"), cols = el("div", { className: "tools" }), tools = el("div", { className: "tools" });
+  const mark = () => { [...cols.children].forEach((b, i) => b.classList.toggle("on", i === color)); thin.classList.toggle("on", width === 0); mid.classList.toggle("on", width === 1); fat.classList.toggle("on", width === 2); };
+  INK.forEach((c, i) => cols.append(el("button", { style: "background:" + c, textContent: i === 7 ? "🧽" : "", onclick: () => { color = i; if (i === 7) width = 2; else if (width === 2 && cur === null) width = 1; mark(); } })));
+  const thin = el("button", { textContent: "•", onclick: () => { width = 0; mark(); } }), mid = el("button", { textContent: "⚫", style: "font-size:16px", onclick: () => { width = 1; mark(); } }), fat = el("button", { textContent: "⚫", style: "font-size:30px", onclick: () => { width = 2; mark(); } });
+  const undo = el("button", { textContent: "↩️", onclick: () => { strokes.pop(); act({ do: "ink", k: "undo" }); drawAll(g, cv.width, strokes); } }), wipe = el("button", { textContent: "🗑️", onclick: () => { strokes = []; act({ do: "ink", k: "clear" }); drawAll(g, cv.width, strokes); } });
+  tools.append(thin, mid, fat, undo, wipe); mark();
+  main(el("div", { className: "word", textContent: "ارسم: " + v.word }), cv, cols, tools);
+  const size = Math.floor(Math.min($("main").clientWidth, $("main").clientHeight - 190)); cv.style.width = cv.style.height = size + "px"; cv.width = cv.height = Math.round(size * Math.min(2, devicePixelRatio || 1)); drawAll(g, cv.width, strokes);
+  const at = (e) => { const r = cv.getBoundingClientRect(), f = (x) => Math.max(0, Math.min(1000, Math.round(x * 1000 / r.width))); return [f(e.clientX - r.left), f(e.clientY - r.top)]; };
+  const flush = () => { if (out.length) { act({ do: "ink", k: "move", p: out }); out = []; } };
+  cv.onpointerdown = (e) => { e.preventDefault(); if (pid !== null) return; pid = e.pointerId; try { cv.setPointerCapture(pid); } catch {} cur = { c: color, w: width, p: at(e) }; strokes.push(cur); act({ do: "ink", k: "down", c: color, w: width, p: cur.p.slice() }); drawStroke(g, cv.width, cur); };
+  cv.onpointermove = (e) => { if (e.pointerId !== pid || !cur) return; const n = cur.p.length; for (const q of (e.getCoalescedEvents?.() || []).concat(e)) { const a = at(q), l = cur.p.length; if (Math.abs(a[0] - cur.p[l - 2]) + Math.abs(a[1] - cur.p[l - 1]) > 3) { cur.p.push(...a); out.push(...a); } } if (cur.p.length > n) drawStroke(g, cv.width, cur, n); if (out.length > 300) flush(); };
+  cv.onpointerup = cv.onpointercancel = (e) => { if (e.pointerId !== pid) return; flush(); cur = null; pid = null; };
+  clearInterval(pad.timer); pad.timer = setInterval(() => cv.isConnected ? flush() : clearInterval(pad.timer), 45);
+}
+setInterval(() => { $("bar").firstChild.style.width = Math.max(0, Math.min(100, 100 * (end - Date.now()) / full)) + "%"; }, 200);
+let lockOn = null; async function keepOn() { try { lockOn = await navigator.wakeLock?.request("screen"); } catch {} } document.addEventListener("visibilitychange", () => { if (!document.hidden && joined) keepOn(); });
+if (!code) net("امسح الكود اللي على الشاشة 📷", ""); else {
+  net("بندخّلك اللعبة...", "");
+  link = new PhoneLink(code, { onOpen() { net(); if (joined && avatar) enter(); else choose(); }, onMessage: show,
+    onState(s, tries) { if (s === "lost" || s === "connecting") net(joined ? "بنرجّعك للعبة..." : "بندخّلك اللعبة...", tries > 6 ? "اتأكد إن الإنترنت شغال، وامسح الكود تاني" : ""); } });
+}
+</script></body></html>

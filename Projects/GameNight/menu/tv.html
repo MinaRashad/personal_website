@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ألعاب العيلة</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#14110F}body{color:#fff;font:26px/1.35 "Noto Sans Arabic",system-ui,sans-serif}
+#all{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;padding:26px 34px;display:flex;gap:30px;direction:ltr}#all>*{direction:rtl}
+#stage{width:668px;height:668px;position:relative;flex:none}#pic{width:668px;height:668px;border-radius:22px;background:#fff;display:block}#over{position:absolute;inset:0;border-radius:22px;background:#231a3d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;padding:24px}
+#side{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}#host{display:flex;align-items:center;gap:16px;height:150px}#face{width:190px;height:150px;flex:none}#say{font-size:30px;font-weight:800;line-height:1.25}
+#clock{height:16px;border-radius:8px;background:#2c2622;overflow:hidden;visibility:hidden}#clock i{display:block;height:100%;width:100%;background:#5fd068}
+.p{display:flex;align-items:center;gap:12px;background:#231f1c;border-radius:16px;padding:8px 16px;border-inline-start:10px solid var(--c);font-weight:700}.p b{font-size:40px;line-height:1.2}.p i{font-style:normal;margin-inline-start:auto}.p.off{opacity:.4}.p em{font-style:normal;color:#5fd068}
+#foot{margin-top:auto;display:flex;align-items:center;gap:16px;color:#b9a79c;font-size:20px}#mini{background:#fff;padding:7px;border-radius:10px;line-height:0}h1{font-size:64px;margin:0;font-weight:900}.huge{font-size:96px;font-weight:900;color:#ffc93c}#qr{background:#fff;padding:18px;border-radius:20px;line-height:0}.q img,.q canvas{display:inline-block}
+.pod{display:flex;gap:26px;align-items:flex-end}.pod div{text-align:center;font-weight:800}.pod b{display:block;font-size:84px;line-height:1.2}
+.games{display:flex;gap:12px;width:100%}.games div{flex:1;background:#3b2e60;border-radius:16px;padding:10px 6px;font-size:22px;font-weight:800;line-height:1.25}.games b{display:block;font-size:54px;line-height:1.2}.games small{display:block;font-size:18px;color:#cfc6ea;font-weight:600}.games .no{opacity:.45}
+</style></head><body><a href="../../../index.html" style="position:fixed;right:16px;bottom:12px;z-index:5;color:#8f82e8;font:16px 'Courier New',monospace;text-decoration:none" dir="ltr">&lt; MAP</a><div id="all"><div id="stage"><div id="over"></div></div>
+<div id="side"><div id="host"><canvas id="face" width="190" height="150"></canvas><div id="say"></div></div><div id="clock"><i></i></div><div id="list" style="display:contents"></div><div id="foot"><div id="mini" class="q"></div><div id="ft"></div></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"></script><script src="../../../multiplayer/connection.js"></script><script src="../../../multiplayer/qrcode.js"></script><script src="../shared/net.js"></script><script src="../shared/face.js"></script><script src="../shared/game.js"></script><script src="menu.js"></script><script>
+const $ = (i) => document.getElementById(i), el = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; }, num = (n) => Number(n).toLocaleString("ar-EG"), who = (p) => p.name ? p.avatar + " " + p.name : p.avatar;
+const fit = () => { const s = Math.min(innerWidth / 1280, innerHeight / 720); $("all").style.transform = `translate(${(innerWidth - 1280 * s) / 2}px,${(innerHeight - 720 * s) / 2}px) scale(${s})`; }; fit(); onresize = fit;
+const tell = () => {};
+const code = ROOM, url = new URL("../?room=" + code, location.href).href;
+const qr = (box, size) => new QRCode(box, { text: url, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
+// host face
+let mood = "happy", then = "idle", moodUntil = Date.now() + 3000, frame = 0;
+const feel = (m, ms = 0, next = "idle") => { if (m !== mood) frame = 0; mood = m; moodUntil = ms ? Date.now() + ms : 0; then = next; }, say = (t) => { $("say").textContent = t; };
+setInterval(() => { if (moodUntil && Date.now() > moodUntil) { mood = then; frame = 0; moodUntil = 0; } frame = (frame + 1) % 60; const g = $("face").getContext("2d"); g.fillStyle = "#14110F"; g.fillRect(0, 0, 190, 150); drawFace(g, 95, 80, 8, mood, frame); }, 100);
+const EVENTS = { join(p) { fx("join"); feel("surprised", 1200, "happy"); say("أهلاً " + who(p) + "!"); tell("joined, players " + game.players.length); }, chosen(g) { fx("start"); feel("happy"); say("يلا نلعب " + g.name + "!"); tell("chosen " + g.id); setTimeout(() => link.open(g.id), 900); } };
+const game = new Menu({ onEvent: (k, x) => EVENTS[k]?.(x) });
+const link = new TvLink(code, {
+  onHello(peer, m) { const why = game.join(peer, m); if (why) link.send(peer, { s: "refused", why: why, left: 0 }); update(); },
+  onMessage(peer, m) { if (game.act(peer, m) && !game.chosen) update(); },
+  onGone(peer) { const p = game.by(peer); game.leave(peer); if (p) tell("a player is gone for now"); update(); }, onError(e) { tell("peer error " + e.type + " " + e.message); }
+});
+let drawn = false;
+function update() {
+  const n = game.here.length; for (const p of game.players) if (p.here) link.send(p.peer, game.view(p));
+  $("list").replaceChildren(...game.players.map((p) => { const e = el("div", { className: "p" + (p.here ? "" : " off") }, el("b", { textContent: p.avatar }), p.name || ""); e.style.setProperty("--c", p.color); return e; }));
+  $("foot").style.display = "none"; if (!drawn) { drawn = true; const box = el("div", { id: "qr", className: "q" }); $("over").replaceChildren(el("h1", { style: "font-size:50px", textContent: "ألعاب العيلة 🎮" }), box, el("div", { textContent: "📱 امسح الكود بكاميرا الموبايل" }), el("div", { className: "games", id: "games" })); qr(box, 290); say("مين هيلعب؟"); }
+  $("games").replaceChildren(...GAMES.map((g) => el("div", { className: n >= g.min ? "" : "no" }, el("b", { textContent: g.icon }), g.name, el("small", { textContent: num(g.min) + "-" + num(4) + " لعيبة" })))); if (n > 1) setTimeout(() => { if (!game.chosen) say("اختاروا لعبة من الموبايل"); }, 1500);
+}
+qr($("mini"), 96); update();
+// Sound, files made by compose.py. ONE plain <audio> element for everything: on this TV, Web Audio is silent and cuts off the music, and three elements close the page.
+// So an effect takes the music's place for a moment. Something must always be playing, or the TV's screen goes off. A browser may wait for a click before it allows sound.
+const snd = new Audio(), files = {}, RANK = { join: 1, good: 1, turn: 2, start: 2, wrong: 3, late: 3, right: 4, win: 5 }; let fxNow = null, fxAt = 0, tune = null, spot = {}, heard = {};
+for (const n of ["lobby", "play", "count", ...Object.keys(RANK).map((k) => "fx-" + k)]) fetch("../shared/" + n + ".mp3").then((r) => r.blob()).then((b) => { files[n] = URL.createObjectURL(b); }).catch((e) => tell("sound " + n + ": " + e));
+function put(n, loop, from) { if (!files[n]) return false; snd.loop = loop; snd.src = files[n]; snd.onloadedmetadata = () => { if (from) snd.currentTime = from; }; snd.play().catch((e) => { if (e.name !== "AbortError") tell("sound " + n + ": " + e.name); }); return true; }
+function fx(n) { if (fxNow && RANK[fxNow] > RANK[n]) return; if (tune) spot[tune] = snd.currentTime; if (put("fx-" + n, false)) { fxNow = n; fxAt = Date.now(); tune = null; } }
+snd.onended = () => { if (fxNow && !heard[fxNow]) { heard[fxNow] = 1; tell("effect finished: " + fxNow); } fxNow = null; music(); };
+function music() { if (fxNow) { if (Date.now() - fxAt < 9000) return; tell("effect stuck: " + fxNow); fxNow = null; }
+  const want = "lobby", left = 99;
+  if (want === tune) { if (snd.paused && !snd.ended) snd.play().catch(() => {}); return; }
+  if (tune) spot[tune] = snd.currentTime; if (put(want, want !== "count", want === "count" ? Math.max(0, 10 - left) : spot[want] || 0)) { tune = want; if (!heard[want]) { heard[want] = 1; tell("music on: " + want); } } }
+setInterval(music, 100);
+setInterval(() => tell("sound: " + (fxNow || tune) + " at " + snd.currentTime.toFixed(1) + "s" + (snd.paused ? " PAUSED" : "")), 15000);
+setInterval(() => tell("alive, " + game.phase + ", players " + game.here.length), 60000);
+// can this TV show Arabic and emoji? (an unknown sign is drawn as an empty box, in one color)
+{ const c = el("canvas", { width: 60, height: 60 }), g = c.getContext("2d", { willReadFrequently: true }); g.font = "40px sans-serif"; g.fillText("🦁", 5, 45); const d = g.getImageData(0, 0, 60, 60).data; let col = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - d[i + 2]) > 40) col++; g.font = "40px 'Noto Sans Arabic',system-ui,sans-serif"; const a = g.measureText("قطة").width, b = g.measureText("\u{10FFFD}\u{10FFFD}\u{10FFFD}").width; tell(`open ${innerWidth}x${innerHeight}, color emoji ${col > 50}, arabic width ${a.toFixed()} vs unknown ${b.toFixed()}`); }
+link.ready().then(() => tell("room ready " + code));
+window.__test = { game, url }; 
+</script></body></html>

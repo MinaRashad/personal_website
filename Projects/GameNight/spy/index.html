@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="ar" dir="rtl" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>مين الجاسوس؟</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#231a3d;color:#fff;font:20px/1.4 system-ui,"Noto Sans Arabic",sans-serif;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));--me:#ffc93c}
+#top{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}#top b{font-size:30px}#top i{margin-inline-start:auto;font-style:normal;color:var(--me)}
+#bar{height:8px;border-radius:4px;background:#3b2e60;margin:6px 0 10px;overflow:hidden;visibility:hidden}#bar i{display:block;height:100%;background:var(--me);width:100%}
+#main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}h1{font-size:30px;margin:0}p{margin:0;color:#cfc6ea}
+button{font:inherit;font-weight:700;border:0;border-radius:16px;color:#231a3d;background:#fff;padding:14px;min-height:60px;touch-action:manipulation}button:active{transform:scale(.97)}button:disabled{opacity:.35}
+.big{font-size:28px;min-height:84px;background:var(--me)}.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.pics button{font-size:38px;padding:4px;min-height:70px;background:#3b2e60}.pics .on{background:var(--me)}
+input{font:inherit;text-align:center;border:0;border-radius:16px;padding:14px;background:#3b2e60;color:#fff;-webkit-user-select:text;user-select:text}input::placeholder{color:#a99cd0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0;max-height:520px}.opts button{font-size:25px;padding:6px}.opts .no{background:#3b2e60;color:#8577ae;text-decoration:line-through}.emoji{font-size:110px;line-height:1.1}
+.word{font-size:34px;font-weight:800;color:var(--me)}#pad{touch-action:none;background:#fff;border-radius:14px;display:block;margin:auto;max-width:100%}
+.tools{display:flex;gap:6px;justify-content:center}.tools button{min-height:46px;height:46px;flex:1;padding:0;border-radius:12px;font-size:22px;border:3px solid transparent}.tools .on{border-color:#fff;box-shadow:0 0 0 3px var(--me)}
+#net{position:fixed;inset:0;background:#231a3df2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;z-index:9}
+#card{background:#3b2e60;border-radius:20px;padding:16px;min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:4px;width:100%;color:#fff;font-weight:400}#card b{font-size:34px;line-height:1.25;color:var(--me)}#card .e{font-size:54px;line-height:1.15}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;overflow:auto;touch-action:pan-y;flex:1;min-height:0;align-content:start}.grid button{font-size:16px;line-height:1.2;padding:5px 2px;min-height:62px;background:#3b2e60;color:#fff;border-radius:12px}.grid .x{opacity:.3;text-decoration:line-through}.grid .pick{background:var(--me);color:#231a3d}
+.ppl{display:flex;flex-direction:column;gap:10px}.ppl button{font-size:26px;min-height:72px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.yes{background:#5fd068}.nope{background:#ff5d5d}
+</style></head><body><div id="top"></div><div id="bar"><i></i></div><div id="main"></div><div id="net"><div class="emoji">📺</div><h1 id="nt"></h1><p id="np"></p></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"></script><script src="../../../multiplayer/connection.js"></script><script src="../shared/net.js"></script><script src="places.js"></script><script>
+const $ = (i) => document.getElementById(i), el = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; }, num = (n) => Number(n).toLocaleString("ar-EG");
+const AVATARS = ["🐱", "🦁", "🐼", "🐸", "🦊", "🐵", "🐨", "🐰", "🦄", "🐧", "🐙", "🦋"], code = new URLSearchParams(location.search).get("room") || "";
+const SEAT = "rasma-" + location.hash.slice(1); // a # lets one browser hold several players, for tests
+const store = { get(k) { try { return localStorage.getItem(SEAT + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(SEAT + k, v); } catch {} } };
+let token = store.get("token"); if (!/^[0-9a-f]{32}$/.test(token || "")) { token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""); store.set("token", token); }
+let avatar = store.get("avatar"), name = store.get("name") || "", joined = store.get("room") === code, V = {}, key = "", end = 0, full = 1, link, lockTimer;
+const main = (...k) => $("main").replaceChildren(...k), act = (m) => link.send(m);
+function net(title, text) { $("net").style.display = title ? "flex" : "none"; $("nt").textContent = title || ""; $("np").textContent = text || ""; }
+function enter() { joined = true; store.set("room", code); store.set("avatar", avatar); store.set("name", name); link.hello({ token, avatar, name }); keepOn(); }
+function choose(note) {
+  key = "join"; $("top").replaceChildren(); $("bar").style.visibility = "hidden";
+  const go = el("button", { className: "big", textContent: "ادخل", disabled: !avatar, onclick: () => { name = inp.value; go.disabled = true; enter(); setTimeout(() => go.disabled = false, 1500); } });
+  const inp = el("input", { placeholder: "اسمك (مش لازم)", maxLength: 12, value: name }), pics = el("div", { className: "pics" });
+  for (const a of AVATARS) pics.append(el("button", { textContent: a, className: a === avatar ? "on" : "", onclick(e) { avatar = a; go.disabled = false; for (const b of pics.children) b.classList.toggle("on", b === e.currentTarget); } }));
+  main(el("h1", { textContent: note || "اختار شكلك" }), pics, inp, go);
+}
+const wait = (big, title, text) => main(el("div", { className: "emoji", textContent: big }), el("h1", { textContent: title }), el("p", { textContent: text || "" })), nm = (p) => p.avatar + " " + p.name;
+const FULL = { deal: 40000, play: 300000, accuse: 25000, final: 40000 }; let crossed = new Set(), cardRound = 0, open = false;
+function show(v) {
+  V = v; end = Date.now() + v.left; net();
+  if (v.s === "refused") { joined = false; return choose({ taken: "الشكل ده اتاخد، اختار غيره", full: "اللعبة كاملة، ٤ لعيبة بس" }[v.why]); }
+  document.body.style.setProperty("--me", v.me.color); $("top").replaceChildren(el("b", { textContent: v.me.avatar }), v.me.name, el("i", { textContent: v.s === "lobby" ? "" : num(v.me.score) + " ⭐" }));
+  $("bar").style.visibility = FULL[v.s] ? "visible" : "hidden"; full = FULL[v.s] || 1;
+  const k = [v.s, v.no, v.ready, v.voted].join("|"); if (k === key && FULL[v.s]) return; key = k;
+  if (v.round !== cardRound) { cardRound = v.round; crossed = new Set(); }
+  if (v.s === "lobby") main(el("div", { className: "emoji", textContent: v.me.avatar }), el("h1", { textContent: "إنت جوه اللعبة!" }), v.can ? el("button", { className: "big", textContent: "يلا نبدأ! 🕵️", onclick: () => act({ do: "start" }) }) : el("p", { textContent: v.need === 1 ? "مستنيين لاعب كمان" : "مستنيين " + num(v.need) + " لعيبة كمان" }), el("button", { textContent: "غيّر الشكل", onclick: () => { act({ do: "quit" }); joined = false; store.set("room", ""); choose(); } }));
+  if (v.s === "watch") wait("🍿", "اتفرج على الشاشة", "هتلعب معانا الدور الجاي");
+  if (v.s === "deal") { if (v.ready) return wait("🤫", "تمام!", "مستنيين الباقيين"); open = false; const go = el("button", { className: "big", textContent: "فهمت ✅", disabled: true, onclick: () => act({ do: "ready", no: v.no }) }); main(el("h1", { textContent: "الكارت بتاعك" }), card(v, () => { go.disabled = false; }), el("p", { textContent: "خبّي الموبايل عن الباقيين!" }), go); }
+  if (v.s === "play") play(v);
+  if (v.s === "accuse") { if (v.you) wait("😳", "بيتهموك إنت!", "دافع عن نفسك بسرعة"); else if (v.voted) wait("⏳", "مستنيين الباقيين", "اتهام لـ " + nm(v.who)); else main(el("div", { className: "emoji", textContent: v.who.avatar }), el("h1", { textContent: (v.who.name || "اللاعب ده") + " هو الجاسوس؟" }), el("p", { textContent: "لازم الكل يوافق" }), el("div", { className: "two" }, ...[["أيوه", true, "yes"], ["لأ", false, "nope"]].map(([t, yes, c]) => el("button", { className: "big " + c, textContent: t, onclick: () => act({ do: "vote", yes, no: v.no }) })))); }
+  if (v.s === "final") { if (v.voted) wait("⏳", "تمام!", "مستنيين الباقيين"); else main(el("h1", { textContent: "الوقت خلص! مين الجاسوس؟" }), people(v, (o) => act({ do: "point", n: o.n, no: v.no }))); }
+  if (v.s === "reveal") main(el("div", { className: "emoji", textContent: v.gained ? "🎉" : "😅" }), el("h1", { textContent: v.gained ? "+" + num(v.gained) + " ⭐" : "معلش، المرة الجاية 💪" }), el("button", { className: "big", textContent: v.last ? "مين كسب؟ 🏆" : "الدور الجاي ⬅️", onclick: (e) => { e.currentTarget.disabled = true; act({ do: "next", no: v.no }); } }));
+  if (v.s === "end") main(el("div", { className: "emoji", textContent: ["", "🏆", "🥈", "🥉"][v.rank] || "👏" }), el("h1", { textContent: v.rank === 1 ? "مبروك! المركز الأول" : "برافو عليك!" }), el("p", { textContent: num(v.me.score) + " ⭐" }), v.can ? el("button", { className: "big", textContent: "نلعب تاني", onclick: () => act({ do: "start" }) }) : el("p", { textContent: "مستنيين لعيبة كمان" }));
+}
+// The card is closed until you tap it, and a tap closes it again. It has the same size for everybody, spy or not.
+function card(v, seen) {
+  const c = el("button", { id: "card" }), paint = () => c.replaceChildren(...(!open ? [el("div", { className: "e", textContent: "🫣" }), "اضغط هنا وشوف"] : v.card.spy ? [el("div", { className: "e", textContent: "🕵️" }), el("b", { textContent: "إنت الجاسوس!" }), "اعرف المكان من غير ما يكشفوك"] : [el("div", { className: "e", textContent: PLACES[v.card.place][1] }), el("b", { textContent: PLACES[v.card.place][0] }), "إنت: " + v.card.role]));
+  c.onclick = () => { open = !open; paint(); if (open && seen) seen(); }; paint(); return c;
+}
+const people = (v, pick) => el("div", { className: "ppl" }, ...v.others.map((o) => el("button", { textContent: nm(o), onclick: () => pick(o) })));
+function play(v) {
+  open = false;
+  main(el("p", { textContent: "اسألوا بعض بصوت عالي، وبص على الشاشة" }), card(v), el("button", { className: "big", textContent: "🗺️ الأماكن", onclick: () => places(v) }), el("button", { textContent: v.can ? "☝️ أعرف مين الجاسوس!" : "اتهمت خلاص الدور ده", disabled: !v.can, onclick: () => main(el("h1", { textContent: "مين الجاسوس؟" }), el("p", { textContent: "مرة واحدة بس في الدور" }), people(v, (o) => act({ do: "accuse", n: o.n, no: v.no })), el("button", { textContent: "↩️ رجوع", onclick: () => play(v) })) }));
+}
+// The same list for everybody, so nobody can tell the spy by the screen. Tap: cross a place out. The spy can also choose one and say it.
+function places(v) {
+  let sel = null; const say = el("button", { className: "big", style: "min-height:60px;font-size:22px", textContent: "", disabled: true, onclick: () => { if (v.card.spy && sel !== null) act({ do: "place", n: sel, no: v.no }); } }), grid = el("div", { className: "grid" });
+  const label = () => { say.disabled = !(v.card.spy && sel !== null); say.textContent = v.card.spy ? (sel === null ? "اضغط على المكان اللي شاكك فيه" : "أنا الجاسوس، والمكان: " + PLACES[sel][0]) : "اضغط على مكان عشان تشطبه"; };
+  PLACES.forEach(([t, e], n) => grid.append(el("button", { className: crossed.has(n) ? "x" : "", textContent: e + " " + t, onclick: (ev) => { const b = ev.currentTarget; if (v.card.spy) { [...grid.children].forEach((x) => x.classList.remove("pick")); sel = sel === n ? null : n; if (sel !== null) b.classList.add("pick"); } else { crossed.has(n) ? crossed.delete(n) : crossed.add(n); b.classList.toggle("x"); } label(); } })));
+  label(); main(grid, say, el("button", { textContent: "↩️ رجوع", style: "min-height:50px;padding:6px", onclick: () => play(v) }));
+}
+setInterval(() => { $("bar").firstChild.style.width = Math.max(0, Math.min(100, 100 * (end - Date.now()) / full)) + "%"; }, 200);
+let lockOn = null; async function keepOn() { try { lockOn = await navigator.wakeLock?.request("screen"); } catch {} } document.addEventListener("visibilitychange", () => { if (!document.hidden && joined) keepOn(); });
+if (!code) net("امسح الكود اللي على الشاشة 📷", ""); else {
+  net("بندخّلك اللعبة...", "");
+  link = new PhoneLink(code, { onOpen() { net(); key = ""; if (joined && avatar) enter(); else choose(); }, onMessage: show,
+    onState(s, tries) { if (s === "lost" || s === "connecting") net(joined ? "بنرجّعك للعبة..." : "بندخّلك اللعبة...", tries > 6 ? "اتأكد إن الإنترنت شغال، وامسح الكود تاني" : ""); } });
+}
+</script></body></html>
